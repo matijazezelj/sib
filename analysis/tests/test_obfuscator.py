@@ -398,3 +398,70 @@ class TestGenericSecrets:
         path = "/var/lib/docker/overlay2/abcdefghijklmnopqrstuvwxyz0123456789ab/merged"
         result = Obfuscator(ObfuscationLevel.PARANOID).obfuscate(f"open {path}")
         assert "[REDACTED-AWS-SECRET]" not in result
+
+
+# ---------------------------------------------------------------------------
+# Leaks found in #59: user names in paths, single-label host names
+# ---------------------------------------------------------------------------
+
+ISSUE_59_OUTPUT = (
+    "File opened by user alice: /home/alice/.ssh/id_rsa on host dbserver1 "
+    "from 10.1.2.3 (user=alice command=cat /home/alice/.ssh/id_rsa)"
+)
+
+
+class TestParanoidLeaks:
+    def test_issue_59_example(self):
+        alert = {"output": ISSUE_59_OUTPUT, "_labels": {"hostname": "dbserver1"}}
+        out, mapping = obfuscate_alert(alert, "paranoid")
+        text = out["output"]
+        assert "alice" not in text
+        assert "dbserver1" not in text
+        assert "10.1.2.3" not in text
+        # The sensitive part of the path stays visible for the analysis.
+        assert "/.ssh/id_rsa" in text
+        assert mapping["users"]["alice"] in text
+        assert mapping["hostnames"]["dbserver1"] in text
+
+    def test_host_from_text_without_label(self):
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        text = o.obfuscate("Shell spawned on host dbserver1 (hostname=dbserver1)")
+        assert "dbserver1" not in text
+
+    def test_registered_host_replaced_anywhere(self):
+        alert = {"output": "ssh to db1 refused", "output_fields": {"hostname": "db1"}}
+        out, _ = obfuscate_alert(alert, "paranoid")
+        assert "db1" not in out["output"]
+
+    def test_fallback_prompt_has_no_label_host(self):
+        # analyze_alert falls back to str(alert) when there is no output.
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        obfuscate_alert({"_labels": {"hostname": "dbserver1"}}, "paranoid", obfuscator=o)
+        assert "dbserver1" not in o.obfuscate(str({"_labels": {"hostname": "dbserver1"}}))
+
+    def test_user_in_macos_home(self):
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        assert "bob" not in o.obfuscate("read /Users/bob/Library/Keychains/login.keychain-db")
+
+    def test_user_name_not_replaced_inside_paths_or_words(self):
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        text = o.obfuscate("user=dev wrote to /dev/null with devtools")
+        assert "/dev/null" in text
+        assert "devtools" in text
+        assert "user=[USER-1]" in text
+
+    def test_system_user_home_kept(self):
+        o = Obfuscator(ObfuscationLevel.STANDARD)
+        assert "/home/postgres/" in o.obfuscate("open /home/postgres/.psql_history")
+
+    def test_standard_hides_user_in_home_path(self):
+        # Users are a standard-level item, so the path leak is fixed there too.
+        o = Obfuscator(ObfuscationLevel.STANDARD)
+        text = o.obfuscate(ISSUE_59_OUTPUT)
+        assert "alice" not in text
+        # Standard keeps host names.
+        assert "dbserver1" in text
+
+    def test_localhost_label_kept(self):
+        o = Obfuscator(ObfuscationLevel.PARANOID)
+        assert "hostname=localhost" in o.obfuscate("hostname=localhost")
