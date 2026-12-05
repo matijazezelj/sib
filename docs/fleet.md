@@ -142,7 +142,7 @@ make deploy-fleet ARGS="-e deployment_strategy=docker"
 | `make fleet-docker-check` | Check/install Docker on fleet hosts |
 | `make fleet-ping` | Test SSH connectivity |
 | `make fleet-shell` | Open shell in Ansible container |
-| `make remove-fleet` | Remove agents from fleet (no confirmation prompt) |
+| `make remove-fleet` | Remove agents from fleet (asks for confirmation) |
 | `make refresh-alerts` | Update the hosts the Falco liveness alert expects (after editing the inventory) |
 
 ---
@@ -508,16 +508,10 @@ make remove-fleet
 make remove-fleet LIMIT=webserver
 ```
 
-The target runs right away, without asking. It removes:
+The target lists what it will remove and asks before it starts; `CONFIRM=yes` skips the prompt (for scripts). Without `LIMIT` it covers every host in the inventory. It removes:
+- The `sib-falco`, `sib-alloy`, `sib-vmagent`, `sib-node-exporter` and `sib-vector` containers
 - Native Falco and Alloy, and their configuration
-- The `sib-alloy`, `sib-vmagent` and `sib-node-exporter` containers
-- The SIB directories (`/etc/sib`, `/etc/sib-collector`)
-
-It leaves the `sib-falco` and `sib-vector` containers running. Remove them on each host:
-
-```bash
-ssh user@remote "docker rm -f sib-falco sib-vector"
-```
+- The SIB directories (`/etc/sib`, `/etc/sib-collector`) and the collectors' data (`/var/lib/sib-vmagent`, `/var/lib/sib-vector`)
 
 ---
 

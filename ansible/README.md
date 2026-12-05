@@ -84,7 +84,7 @@ make fleet-health
 | `make fleet-docker-check` | Check if Docker is installed, install if missing |
 | `make fleet-ping` | Test SSH connectivity to fleet hosts |
 | `make fleet-shell` | Open shell in Ansible container for manual commands |
-| `make remove-fleet` | Remove agents from fleet (no confirmation prompt, see [Removing Agents](#removing-agents)) |
+| `make remove-fleet` | Remove agents from fleet (asks for confirmation, see [Removing Agents](#removing-agents)) |
 
 ### Target Specific Hosts
 
@@ -412,11 +412,7 @@ See [Security Hardening](../docs/security-hardening.md) for complete mTLS docume
 make remove-fleet LIMIT=webserver
 ```
 
-This runs right away, without asking; without `LIMIT` it covers the whole fleet. It removes native Falco and Alloy, their configuration, the SIB directories and the `sib-alloy`, `sib-vmagent` and `sib-node-exporter` containers. It leaves `sib-falco` and `sib-vector` running:
-
-```bash
-ssh user@host "docker rm -f sib-falco sib-vector"
-```
+It asks before it starts (`CONFIRM=yes` skips the prompt); without `LIMIT` it covers the whole fleet. It removes the `sib-falco`, `sib-alloy`, `sib-vmagent`, `sib-node-exporter` and `sib-vector` containers, native Falco and Alloy, their configuration, the SIB directories and the collectors' data.
 
 Then remove the host from the inventory and run `make refresh-alerts`.
 

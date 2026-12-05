@@ -1149,8 +1149,12 @@ fleet-docker-check: ## Check Docker on fleet, install if missing (ARGS="-e auto_
 	@echo "$(CYAN)🐳 Checking Docker on fleet...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/docker-check.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 
-remove-fleet: ## Remove SIB agents from fleet (requires confirmation)
-	@echo "$(YELLOW)⚠️  This will remove SIB agents from fleet hosts$(RESET)"
+remove-fleet: ## Remove SIB agents from fleet hosts (asks first; CONFIRM=yes skips the prompt)
+	@echo "$(YELLOW)⚠️  This will remove SIB agents (Falco, Alloy, vmagent, node-exporter, Vector) from $(if $(LIMIT),$(LIMIT),EVERY host in ansible/inventory/hosts.yml)$(RESET)"
+	@if [ "$(CONFIRM)" != "yes" ]; then \
+		read -p "Continue? [y/N] " confirm; \
+		case "$$confirm" in y|Y|yes) ;; *) echo "Cancelled."; exit 1 ;; esac; \
+	fi
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/remove-fleet.yml $(ANSIBLE_LIMIT) -e confirm_removal=true $(ANSIBLE_ARGS)
 	@echo "$(YELLOW)! Removed hosts stay expected by the Falco liveness alert until you delete them from$(RESET)"
 	@echo "$(YELLOW)  ansible/inventory/hosts.yml (or set sib_expected: false) and run make refresh-alerts$(RESET)"

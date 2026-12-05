@@ -1,9 +1,10 @@
 # Remove SIB Fleet Agents
-# Uninstalls Falco and Alloy from fleet hosts
+# Uninstalls Falco, Alloy and the VM collectors (vmagent, node-exporter,
+# Vector) from fleet hosts
 #
-# Usage:
-#   ansible-playbook -i inventory/hosts.yml playbooks/remove-fleet.yml
-#   ansible-playbook -i inventory/hosts.yml playbooks/remove-fleet.yml --limit webserver
+# Usage (make remove-fleet asks first, then passes confirm_removal=true):
+#   ansible-playbook -i inventory/hosts.yml playbooks/remove-fleet.yml -e confirm_removal=true
+#   ansible-playbook -i inventory/hosts.yml playbooks/remove-fleet.yml -e confirm_removal=true --limit webserver
 ---
 
 - name: Remove SIB Fleet Agents
@@ -41,7 +42,7 @@
     # =========================================================================
     - name: Stop and remove Falco container
       community.docker.docker_container:
-        name: falco
+        name: sib-falco
         state: absent
       when: docker_available | bool
       ignore_errors: true
@@ -62,6 +63,7 @@
       loop:
         - sib-vmagent
         - sib-node-exporter
+        - sib-vector
       when: docker_available | bool
       ignore_errors: true
       tags: vm_collectors
@@ -149,6 +151,7 @@
         state: absent
       loop:
         - /var/lib/sib-vmagent
+        - /var/lib/sib-vector
       tags: cleanup
 
     - name: Remove SIB directories
