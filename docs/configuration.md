@@ -45,6 +45,7 @@ See [Commands](commands.md) for the full list of targets.
 | `GRAFANA_ADMIN_PASSWORD` | `CHANGE_ME` | Admin password. Left empty or `CHANGE_ME`, a random one is generated into `.env` on install. Log in as `admin`. |
 | `GRAFANA_BIND_ADDR` | `127.0.0.1` | Address Grafana listens on. Set `0.0.0.0` to reach it from the LAN. |
 | `GRAFANA_PORT` | `3000` | Grafana port. |
+| `GRAFANA_ROOT_URL` | `http://localhost:$GRAFANA_PORT` | The address people open Grafana at. Links in alert notifications and share links are built from it; set it when Grafana is reached by another name or through a proxy. |
 
 Grafana alert notifications (`GRAFANA_ALERT_WEBHOOK_URL`, `GRAFANA_ALERT_WEBHOOK_TYPE`, `GRAFANA_ALERT_TELEGRAM_BOT_TOKEN`, `GRAFANA_ALERT_TELEGRAM_CHAT_ID`, `GRAFANA_HEARTBEAT_URL`, `GRAFANA_MANAGE_NOTIFICATION_POLICY`, `GRAFANA_METRICS_DS_UID`, `GRAFANA_LOGS_DS_UID`) are described in [Grafana Alerts](grafana-alerts.md).
 

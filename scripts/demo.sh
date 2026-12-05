@@ -312,7 +312,7 @@ main() {
     echo -e "${GREEN}This demo will generate security events across multiple MITRE ATT&CK categories.${NC}"
     echo -e "${GREEN}Open Grafana to watch the Security Overview dashboard update in real-time!${NC}"
     echo ""
-    echo -e "  📊 Grafana:      ${CYAN}http://localhost:3000${NC}"
+    echo -e "  📊 Grafana:      ${CYAN}http://localhost:$(demo_grafana_port)${NC}"
     echo -e "  🎯 Dashboard:    ${CYAN}Security Overview${NC}"
     echo ""
     
@@ -363,6 +363,17 @@ main() {
         echo -e "    • ${CYAN}source:syscall tags:~\"mitre_\"${NC}"
     fi
     echo ""
+}
+
+# Grafana's host port, from GRAFANA_PORT in .env (3000 unless set).
+demo_grafana_port() {
+    local env_file port
+    env_file="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.env"
+    port="${GRAFANA_PORT:-}"
+    if [ -z "$port" ] && [ -f "$env_file" ]; then
+        port=$(sed -n 's/^GRAFANA_PORT=//p' "$env_file" | tail -1 | tr -d '"')
+    fi
+    echo "${port:-3000}"
 }
 
 # The storage stack, from STACK in .env (vm unless set): it decides the query language.
