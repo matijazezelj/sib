@@ -132,6 +132,8 @@
           - '--path.sysfs=/host/sys'
           - '--path.rootfs=/host/root'
           - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+          # Only the local vmagent scrapes it.
+          - '--web.listen-address=127.0.0.1:9100'
         volumes:
           - /proc:/host/proc:ro
           - /sys:/host/sys:ro
@@ -150,6 +152,8 @@
           - "-promscrape.config=/etc/vmagent/config.yml"
           - "-remoteWrite.url={{ sib_victoriametrics_url }}/api/v1/write"
           - "-remoteWrite.label=host={{ inventory_hostname }}"
+          # Keep vmagent's HTTP server on loopback; it only pushes to SIB.
+          - "-httpListenAddr=127.0.0.1:8429"
         volumes:
           - /etc/sib-collector/config/vmagent.yml:/etc/vmagent/config.yml:ro
           - /var/lib/sib-vmagent:/vmagent-data

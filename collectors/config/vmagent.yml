@@ -11,4 +11,4 @@ scrape_configs:
   # Host metrics via node_exporter
   - job_name: 'node'
     static_configs:
-      - targets: ['localhost:9100']
+      - targets: ['127.0.0.1:9100']
