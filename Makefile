@@ -1124,7 +1124,7 @@ fleet-build: ## Build Ansible Docker image for fleet management
 	@docker compose -f ansible/compose.yaml build
 	@echo "$(GREEN)✓ Ansible container ready$(RESET)"
 
-deploy-fleet: ## Deploy Falco + Alloy to fleet hosts (LIMIT=host to target specific)
+deploy-fleet: ## Deploy Falco + collectors to fleet hosts, then refresh alerts (LIMIT=host to target specific)
 	@if [ ! -f ansible/inventory/hosts.yml ]; then \
 		echo "$(RED)✗ No inventory found at ansible/inventory/hosts.yml$(RESET)"; \
 		echo "$(YELLOW)  Copy the example: cp ansible/inventory/hosts.yml.example ansible/inventory/hosts.yml$(RESET)"; \
