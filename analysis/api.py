@@ -455,11 +455,14 @@ ANALYSIS_TEMPLATE = """
             {% endif %}
             {% endfor %}
             {% if aib_context.blast_radius %}
-            {% set affected = aib_context.blast_radius.get('affected_nodes') or aib_context.blast_radius.get('nodes') or [] %}
+            {# AIB returns affected_nodes as a count; older versions only a nodes list. #}
+            {% set br = aib_context.blast_radius %}
+            {% set affected = br.get('affected_nodes') %}
+            {% if affected is not number %}{% set affected = (affected or br.get('nodes') or [])|length %}{% endif %}
             {% if affected %}
             <div class="section">
                 <div class="label">Blast Radius</div>
-                <div class="value">{{ affected|length }} downstream assets</div>
+                <div class="value">{{ affected }} downstream assets</div>
             </div>
             {% endif %}
             {% endif %}
