@@ -53,61 +53,17 @@ get_fleet_hosts() {
         error "Inventory file not found: ${INVENTORY_FILE}"
     fi
 
-    # Parse YAML to get hostnames under fleet.hosts
-    # Supports both flat (fleet: at root) and nested (all.children.fleet:) inventory formats
-    local IN_FLEET=false
-    local IN_HOSTS=false
-    local FLEET_INDENT=""
-    local HOSTS=()
-
-    while IFS= read -r line; do
-        # Skip empty lines and comments
-        [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
-
-        # Detect fleet section at any indentation level
-        if echo "$line" | grep -qE '^[[:space:]]*fleet:'; then
-            IN_FLEET=true
-            FLEET_INDENT=$(echo "$line" | sed 's/fleet:.*//' )
-            continue
-        fi
-
-        if ! $IN_FLEET; then
-            continue
-        fi
-
-        # Check if we've left fleet section (same or lesser indentation, non-empty)
-        local line_indent
-        line_indent=$(echo "$line" | sed 's/[^ ].*//')
-        if [ ${#line_indent} -le ${#FLEET_INDENT} ] && echo "$line" | grep -qE '[a-zA-Z]'; then
-            IN_FLEET=false
-            IN_HOSTS=false
-            continue
-        fi
-
-        # Detect hosts: subsection within fleet
-        if echo "$line" | grep -qE '^[[:space:]]*hosts:'; then
-            IN_HOSTS=true
-            continue
-        fi
-
-        # Detect leaving hosts section (sibling key like vars:)
-        if $IN_HOSTS && echo "$line" | grep -qE "^${FLEET_INDENT}  [a-z]+:" && ! echo "$line" | grep -qE "^${FLEET_INDENT}    "; then
-            IN_HOSTS=false
-            continue
-        fi
-
-        # Extract hostname (first key under hosts with expected indentation)
-        if $IN_HOSTS; then
-            local hostname
-            hostname=$(echo "$line" | grep -oP '^\s+\K[a-zA-Z0-9_-]+(?=:)' | head -1)
-            # Skip known sub-keys (ansible_host, host_labels, etc.)
-            if [ -n "$hostname" ] && ! echo "$hostname" | grep -qE '^(ansible_|host_labels|role|environment)'; then
-                HOSTS+=("$hostname")
-            fi
-        fi
-    done < "${INVENTORY_FILE}"
-
-    echo "${HOSTS[@]}"
+    # Ansible reads the inventory, inside the Ansible container, the same way
+    # make refresh-alerts does: groups nested under fleet, host ranges and
+    # dotted names all work, and host variables are never taken for hosts.
+    # Build first so build output can't mix into the host list on stdout.
+    local FLEET
+    if ! (cd "${PROJECT_ROOT}/ansible" && docker compose build -q ansible >&2) ||
+       ! FLEET=$(cd "${PROJECT_ROOT}/ansible" && docker compose run --rm -T --entrypoint python3 ansible \
+                 scripts/expected-hosts.py --all 2>/dev/null </dev/null); then
+        error "Could not read fleet hosts from ${INVENTORY_FILE} (needs Docker; try 'make fleet-build')"
+    fi
+    echo $FLEET
 }
 
 main() {

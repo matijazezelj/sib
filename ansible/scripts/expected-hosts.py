@@ -8,13 +8,19 @@ the same value the collectors put in the `host` label.
 
 Exclude a host that runs no Falco (an LXC container, a collector-only box)
 with the host variable `sib_expected: false`.
+
+With --all, every fleet host is printed, sib_expected or not (for
+generate-fleet-certs.sh: a collector-only host still needs a client
+certificate).
 """
 import json
 import re
 import subprocess
 import sys
 
-INVENTORY = sys.argv[1] if len(sys.argv) > 1 else "inventory/hosts.yml"
+ARGS = [a for a in sys.argv[1:] if a != "--all"]
+ALL = "--all" in sys.argv[1:]
+INVENTORY = ARGS[0] if ARGS else "inventory/hosts.yml"
 VALID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 data = json.loads(subprocess.run(
@@ -37,7 +43,7 @@ def hosts_in(group, seen=None):
 hostvars = data.get("_meta", {}).get("hostvars", {})
 for host in sorted(hosts_in("fleet")):
     expected = hostvars.get(host, {}).get("sib_expected", True)
-    if str(expected).lower() in ("false", "no", "0"):
+    if not ALL and str(expected).lower() in ("false", "no", "0"):
         continue
     if not VALID.match(host):
         print(f"skipping host with unsupported name: {host!r}", file=sys.stderr)
