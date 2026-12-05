@@ -16,6 +16,9 @@ services:
       - "-promscrape.config=/etc/vmagent/config.yml"
       - "-remoteWrite.url=http://${SIB_SERVER:-localhost}:8428/api/v1/write"
       - "-remoteWrite.label=host=${HOSTNAME:-collector}"
+      # Host networking: keep vmagent's HTTP server (targets, config, the
+      # ingestion endpoints) on loopback; it only pushes to SIB.
+      - "-httpListenAddr=127.0.0.1:8429"
     volumes:
       - ./config/vmagent.yml:/etc/vmagent/config.yml:ro
       - vmagent-data:/vmagent-data
@@ -31,6 +34,8 @@ services:
       - '--path.sysfs=/host/sys'
       - '--path.rootfs=/host/root'
       - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      # Only the local vmagent scrapes it.
+      - '--web.listen-address=127.0.0.1:9100'
     volumes:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
