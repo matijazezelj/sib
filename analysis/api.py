@@ -565,6 +565,24 @@ def get_cached_analysis(cache_key: str) -> dict | None:
     return None
 
 
+# One AIB bridge for the whole process: it keeps a TTL cache of AIB lookups,
+# which a bridge built per request would never hit. The analyzer itself stays
+# per request (its provider keeps per-call state).
+_shared_aib_client = None
+_shared_aib_ready = False
+
+
+def new_analyzer() -> AlertAnalyzer:
+    """An AlertAnalyzer for one request, sharing the process-wide AIB bridge."""
+    global _shared_aib_client, _shared_aib_ready
+    analyzer = AlertAnalyzer(config)
+    if _shared_aib_ready:
+        analyzer.aib_client = _shared_aib_client
+    else:
+        _shared_aib_client, _shared_aib_ready = analyzer.aib_client, True
+    return analyzer
+
+
 def save_to_cache(cache_key: str, result: dict, original_output: str, rule: str, priority: str, hostname: str):
     """Save analysis result to cache with dedup tracking."""
     cache_file = CACHE_DIR / f"{cache_key}.json"
@@ -726,7 +744,7 @@ def analyze_api():
         }
         
         # Analyze
-        analyzer = AlertAnalyzer(config)
+        analyzer = new_analyzer()
         result = analyzer.analyze_alert(alert, dry_run=False)
         
         # Optionally store in log backend
@@ -816,7 +834,7 @@ def analyze_page():
         }
         
         # Analyze
-        analyzer = AlertAnalyzer(config)
+        analyzer = new_analyzer()
         result = analyzer.analyze_alert(alert, dry_run=False)
         
         # Store in log backend if requested
@@ -826,8 +844,10 @@ def analyze_page():
             except Exception as e:
                 logger.warning(f"Failed to store analysis: {e}")
         
-        # Save to cache
-        save_to_cache(cache_key, result, output, rule, priority, hostname)
+        # Save to cache, but not a failure: a rate limit or timeout would
+        # otherwise be served for this alert for the whole cache TTL.
+        if 'error' not in result.get('analysis', {}):
+            save_to_cache(cache_key, result, output, rule, priority, hostname)
         
         # Determine severity class for styling
         analysis = result.get('analysis', {})
