@@ -705,7 +705,8 @@ convert-sigma: ## Convert Sigma rules to Falco format
 	@python3 ./sigma/sigma2sib.py ./sigma/rules/ -o falco
 	@echo ""
 	@echo "$(GREEN)✓ Converted rules saved to sigma/rules/converted_falco_rules.yaml$(RESET)"
-	@echo "$(CYAN)Copy to Falco with:$(RESET)"
+	@echo "$(YELLOW)⚠️  Review every rule before loading it: Sigma conditions aren't parsed yet, so 'not' and 'or'$(RESET)"
+	@echo "$(YELLOW)   are lost (see docs/sigma-rules.md, issue #60). Then copy what you keep with:$(RESET)"
 	@echo "  $(YELLOW)cp sigma/rules/converted_falco_rules.yaml detection/config/rules/$(RESET)"
 
 # ==================== Utilities ====================
