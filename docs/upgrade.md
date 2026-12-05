@@ -42,6 +42,23 @@ nav_order: 9
 
 ## Version-specific notes
 
+### 0.10.2
+
+- **AI analysis:** `make install-analysis`. If `.env` sets `ANTHROPIC_MODEL`,
+  that model is now used for every alert instead of the escalation ladder;
+  clear it to keep the ladder.
+- **Grafana:** `make install-grafana` picks up the root URL from
+  `GRAFANA_PORT`, or set `GRAFANA_ROOT_URL` if people reach Grafana at
+  another address.
+- **VM-stack collectors:** redeploy them (`make deploy-fleet`, or
+  `deploy.sh` / `docker compose up -d` with the new `collectors/` files) so
+  vmagent and node-exporter listen on loopback only, and standalone
+  collectors label their logs with `hostname`. Logs shipped before keep the
+  old `host` field.
+- **Fleet certificates:** `make generate-fleet-certs` now needs Docker. If
+  it previously created certificates named after host variables, delete
+  those from `certs/clients/`.
+
 ### 0.10.1
 
 - **AI analysis:** run `make install-analysis` to rebuild the service with

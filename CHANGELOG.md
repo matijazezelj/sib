@@ -9,6 +9,30 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.10.2] - 2026-12-05
+
+Fixes for the remaining open bugs from the 0.10.0 audit, and loopback-only listeners on VM-stack collectors.
+
+### Changed
+- `make generate-fleet-certs` reads the inventory with Ansible, in the Ansible container, so it now needs Docker (#62, #86)
+- An explicit `ANTHROPIC_MODEL` now replaces the `tiers` escalation ladder; leave it empty to keep the ladder (#56, #79)
+- New optional `GRAFANA_ROOT_URL` for Grafana behind a proxy or another name (#65, #83)
+
+### Fixed
+- AI analysis: `ANTHROPIC_MODEL` and `ANTHROPIC_EFFORT` had no effect, because the shipped `config.yaml` always sets `tiers` (#56, #79)
+- AI analysis: the page failed to render when AIB returned a blast-radius count (#57, #80)
+- AI analysis: a failed LLM call was cached for the whole `ANALYSIS_CACHE_TTL` and not logged; failures are no longer cached, errors are logged, and the AIB lookup cache is shared across requests (#58, #81)
+- `generate-fleet-certs.sh` issued certificates to host variables (`deployment_strategy`, `team`, …) and skipped host names with dots (#62, #86)
+- Standalone Vector collectors (`collectors/config/vector.toml`) labelled logs `host`, so they didn't show on the Fleet Overview; they now use `hostname` (#63, #82)
+- Grafana's root URL, and the links and health checks the Makefile and scripts print, ignored `GRAFANA_PORT` (#65, #83)
+- VM-stack collectors exposed vmagent (8429) and node-exporter (9100) on every interface; both now listen on 127.0.0.1 (#78, #85)
+- `make help`: the `deploy-fleet` description (#67, #84)
+
+### Known issues
+- `sigma2sib` doesn't parse Sigma conditions: `not` and `or` are lost, so converted rules match the wrong events. The docs and `make convert-sigma` now warn about it; review converted rules by hand (#60, #87)
+
+---
+
 ## [0.10.1] - 2026-12-05
 
 Fixes for the four known issues in 0.10.0.
