@@ -422,6 +422,21 @@ class Obfuscator:
             return cid
         return re.sub(self.PATTERNS['container_id'], replace_container, text)
     
+    # A mapped value is replaced wherever it stands on its own: not inside a
+    # longer word, and not as a path component (user "dev" must not turn
+    # /dev/null into /[USER-1]/null). Home directories are handled separately.
+    _STANDALONE = r'(?<![\w./-]){}(?![\w/-]|\.\w)'
+
+    def _replace_known(self, text: str, mapping: dict[str, str]) -> str:
+        """Replace every standalone occurrence of an already-mapped value."""
+        # Longest first, so "alice2" isn't cut short by "alice".
+        for original in sorted(mapping, key=len, reverse=True):
+            if len(original) < 2:
+                continue
+            text = re.sub(self._STANDALONE.format(re.escape(original)),
+                          lambda _m, t=mapping[original]: t, text)
+        return text
+
     def _obfuscate_users(self, text: str) -> str:
         """Replace usernames with tokens, preserving system users."""
         # Pattern for user= or similar
@@ -437,10 +452,17 @@ class Obfuscator:
             r'(uid=)(\d+)',
             r'(User )(\w+)',
             r'(by user )(\w+)',
+            # Home directories name their user: /home/alice/.ssh, /Users/alice
+            r'(/home/|/Users/)([\w.-]+)',
         ]
         for pattern in patterns:
-            text = re.sub(pattern, replace_user, text, flags=re.IGNORECASE)
-        return text
+            flags = 0 if pattern.startswith('(/') else re.IGNORECASE
+            text = re.sub(pattern, replace_user, text, flags=flags)
+
+        # A user name found anywhere above is replaced everywhere else too:
+        # in a command line, a message, an enrichment section.
+        users = {u: t for u, t in self.map.users.items() if not u.isdigit()}
+        return self._replace_known(text, users)
     
     def _obfuscate_paths(self, text: str) -> str:
         """Obfuscate file paths while preserving structure and sensitive indicators."""
@@ -477,6 +499,15 @@ class Obfuscator:
         text = re.sub(r'/[\w./-]+', replace_path, text)
         return text
     
+    def register_hostname(self, hostname: str) -> None:
+        """Map a host name known from the alert's fields, dotted or not.
+
+        Single-label names (dbserver1) don't look like host names in free
+        text; registering them lets paranoid mode replace them anyway.
+        """
+        if hostname and hostname.lower() not in ('localhost', 'unknown', ''):
+            self._get_token('host', hostname, self.map.hostnames)
+
     def _obfuscate_hostnames(self, text: str) -> str:
         """Replace hostnames with tokens."""
         # Match FQDN-like patterns
@@ -486,10 +517,24 @@ class Obfuscator:
             if hostname.lower() in ('localhost', 'localhost.localdomain'):
                 return hostname
             return self._get_token('host', hostname, self.map.hostnames)
-        
+
+        # Names in a host position, whatever their shape: "on host db1",
+        # hostname=db1, host=db1
+        def replace_labelled(match):
+            name = match.group(2).rstrip('.')
+            if name.lower() in ('localhost', 'localhost.localdomain'):
+                return match.group(0)
+            token = self._get_token('host', name, self.map.hostnames)
+            return f"{match.group(1)}{token}{match.group(2)[len(name):]}"
+
+        text = re.sub(r'(\bon host |\bhost(?:\.hostname|name)?=)([A-Za-z0-9][-\w.]*)',
+                      replace_labelled, text, flags=re.IGNORECASE)
+
         # Match hostnames (word.word.word pattern, at least 2 parts)
         text = re.sub(r'\b[a-zA-Z0-9][-a-zA-Z0-9]*(?:\.[a-zA-Z0-9][-a-zA-Z0-9]*)+\b', replace_hostname, text)
-        return text
+
+        # Every host name mapped so far, wherever else it appears.
+        return self._replace_known(text, self.map.hostnames)
     
     def obfuscate(self, text: str) -> str:
         """
@@ -550,7 +595,17 @@ def obfuscate_alert(
     """
     if obfuscator is None:
         obfuscator = Obfuscator(ObfuscationLevel(level))
-    
+
+    # The alert's own host name is known from its fields even when the text
+    # gives no hint that a word is a host (a single-label name like db1).
+    if obfuscator.level == ObfuscationLevel.PARANOID:
+        fields = alert.get('output_fields') or {}
+        labels = alert.get('_labels') or {}
+        for name in (alert.get('hostname'), labels.get('hostname'),
+                     fields.get('hostname'), fields.get('host.hostname')):
+            if isinstance(name, str):
+                obfuscator.register_hostname(name)
+
     obfuscated = alert.copy()
     
     # Obfuscate the main output field
