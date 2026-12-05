@@ -7,6 +7,7 @@ to provide attack vector analysis and mitigation strategies.
 
 import argparse
 import json
+import logging
 import os
 import re
 import sys
@@ -17,6 +18,8 @@ import requests
 import yaml
 from obfuscator import ObfuscationLevel, Obfuscator, obfuscate_alert
 from prompts import MITRE_MAPPING, SYSTEM_PROMPT, USER_PROMPT_TEMPLATE
+
+logger = logging.getLogger(__name__)
 
 
 class LogClient:
@@ -533,6 +536,8 @@ class AlertAnalyzer:
         try:
             analysis = self.provider.analyze(SYSTEM_PROMPT, user_prompt)
         except Exception as e:
+            logger.warning("LLM analysis failed (%s, rule %s): %s",
+                           type(self.provider).__name__, rule_name or 'unknown', e)
             analysis = {
                 'error': str(e),
                 'fallback_mitre': quick_mitre
