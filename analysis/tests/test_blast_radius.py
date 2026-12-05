@@ -13,7 +13,7 @@ from flask import render_template_string
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from aib_bridge import format_aib_context  # noqa: E402
+from aib_bridge import format_aib_context
 
 
 @pytest.fixture
