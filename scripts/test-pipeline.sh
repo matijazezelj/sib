@@ -91,7 +91,7 @@ else
     fi
 fi
 
-HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/health 2>/dev/null || echo "000")
+HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:${GRAFANA_PORT:-3000}/api/health 2>/dev/null || echo "000")
 if [ "$HTTP_CODE" = "200" ]; then
     pass "Grafana API: Ready"
 else
@@ -201,7 +201,7 @@ STORAGE_HOST="${STORAGE_BIND:-127.0.0.1}"
 if [ "$STORAGE_HOST" = "0.0.0.0" ]; then
     STORAGE_HOST="$SERVER_IP"
 fi
-echo "  Grafana:      http://${SERVER_IP}:3000"
+echo "  Grafana:      http://${SERVER_IP}:${GRAFANA_PORT:-3000}"
 if [ "$STACK" = "vm" ]; then
     echo "  VictoriaLogs: http://${STORAGE_HOST}:9428"
     echo "  VictoriaMetrics: http://${STORAGE_HOST}:8428"

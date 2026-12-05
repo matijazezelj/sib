@@ -16,6 +16,11 @@ BOLD := \033[1m
 # Docker compose command - include root .env file for all stacks
 DOCKER_COMPOSE := docker compose --env-file $(CURDIR)/.env
 
+# Grafana's host port, from .env (GRAFANA_PORT), for the links and health
+# checks printed here. GRAFANA_PORT=... on the command line or in the
+# environment wins.
+GRAFANA_PORT ?= $(or $(shell sed -n 's/^GRAFANA_PORT=//p' $(CURDIR)/.env 2>/dev/null | tail -1 | tr -d '"'),3000)
+
 # Default target
 .DEFAULT_GOAL := help
 
@@ -106,7 +111,7 @@ install: network ## Install all security stacks
 	@./scripts/first-alert-test.sh || true
 	@echo ""
 	@echo "$(CYAN)Access points:$(RESET)"
-	@echo "  $(BOLD)Grafana:$(RESET)           $(YELLOW)http://localhost:3000$(RESET)"
+	@echo "  $(BOLD)Grafana:$(RESET)           $(YELLOW)http://localhost:$(GRAFANA_PORT)$(RESET)"
 	@echo "  $(BOLD)Falcosidekick:$(RESET)     $(YELLOW)http://localhost:2801$(RESET)"
 	@echo ""
 	@echo "$(CYAN)Next steps:$(RESET)"
@@ -499,7 +504,7 @@ status: ## Show status of all stacks with health indicators
 		printf "  %-22s $(RED)%-12s$(RESET)\n" "Prometheus" "stopped"; \
 	fi
 	@if docker ps --format '{{.Names}}' 2>/dev/null | grep -q sib-grafana; then \
-		health=$$(curl -sf -o /dev/null http://localhost:3000/api/health 2>/dev/null && echo "$(GREEN)✓ healthy$(RESET)" || echo "$(YELLOW)? starting$(RESET)"); \
+		health=$$(curl -sf -o /dev/null http://localhost:$(GRAFANA_PORT)/api/health 2>/dev/null && echo "$(GREEN)✓ healthy$(RESET)" || echo "$(YELLOW)? starting$(RESET)"); \
 		printf "  %-22s $(GREEN)%-12s$(RESET) %b\n" "Grafana" "running" "$$health"; \
 	else \
 		printf "  %-22s $(RED)%-12s$(RESET)\n" "Grafana" "stopped"; \
@@ -545,7 +550,7 @@ health: ## Quick health check of all services
 	fi
 	@echo ""
 	@echo "$(CYAN)Visualization:$(RESET)"
-	@curl -sf http://localhost:3000/api/health >/dev/null 2>&1 && echo "  $(GREEN)✓$(RESET) Grafana is healthy" || echo "  $(RED)✗$(RESET) Grafana is not responding"
+	@curl -sf http://localhost:$(GRAFANA_PORT)/api/health >/dev/null 2>&1 && echo "  $(GREEN)✓$(RESET) Grafana is healthy" || echo "  $(RED)✗$(RESET) Grafana is not responding"
 	@echo ""
 	@echo "$(CYAN)AI Analysis (optional):$(RESET)"
 	@set -a; . ./.env 2>/dev/null || true; set +a; \
@@ -669,7 +674,7 @@ test-alert: ## Generate a test security alert
 	fi
 	@echo ""
 	@echo "$(CYAN)Check the alert in:$(RESET)"
-	@echo "  • Grafana: $(YELLOW)http://localhost:3000$(RESET)"
+	@echo "  • Grafana: $(YELLOW)http://localhost:$(GRAFANA_PORT)$(RESET)"
 	@echo ""
 
 demo: ## Run comprehensive security demo (generates ~30 events)
@@ -712,7 +717,7 @@ convert-sigma: ## Convert Sigma rules to Falco format
 
 open: ## Open Grafana in browser
 	@echo "$(CYAN)Opening Grafana...$(RESET)"
-	@open http://localhost:3000 2>/dev/null || xdg-open http://localhost:3000 2>/dev/null || echo "Open http://localhost:3000 in your browser"
+	@open http://localhost:$(GRAFANA_PORT) 2>/dev/null || xdg-open http://localhost:$(GRAFANA_PORT) 2>/dev/null || echo "Open http://localhost:$(GRAFANA_PORT) in your browser"
 
 info: ## Show all endpoints and ports
 	@echo ""
@@ -721,7 +726,7 @@ info: ## Show all endpoints and ports
 	@set -a; . ./.env 2>/dev/null || true; set +a; \
 	STACK=$${STACK:-vm}; \
 	echo "$(CYAN)Web Interfaces:$(RESET)"; \
-	echo "  Grafana:            $(YELLOW)http://localhost:3000$(RESET)"; \
+	echo "  Grafana:            $(YELLOW)http://localhost:$(GRAFANA_PORT)$(RESET)"; \
 	if docker ps --format '{{.Names}}' 2>/dev/null | grep -q sib-analysis; then \
 		echo "  AI Analysis API:    $(YELLOW)http://localhost:$${ANALYSIS_PORT:-5000}$(RESET)"; \
 	fi; \
