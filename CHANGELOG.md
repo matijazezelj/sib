@@ -9,6 +9,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.10.1] - 2026-12-05
+
+Fixes for the four known issues in 0.10.0.
+
+### Fixed
+- AI analysis: obfuscation now replaces a mapped user name everywhere, including `/home/<user>` and `/Users/<user>` paths (standard and paranoid), and paranoid mode replaces host names without dots, including the alert's own host name. Before, both could reach the LLM provider (#59, #73)
+- The Alloy collector (`STACK=grafana`) listened on 0.0.0.0:12345 on collector hosts, because host networking ignores the localhost port mapping; it now listens on 127.0.0.1, in the compose file and the Ansible role (#64, #74)
+- `make remove-fleet` removed a `falco` container instead of `sib-falco`, left `sib-vector` and its data, and didn't ask. It now removes all the agents and asks first; `CONFIRM=yes` skips the prompt (#61, #75)
+- Coding-agent rules: Claude Code's sandbox setup (bwrap started by the CLI), the CLI's own reads of `.netrc`, `.git-credentials`, `~/.docker/config.json` and `.pgpass`, and reads of `~/.ssh/known_hosts` no longer alert. The CLI reading an SSH or cloud key still does (#71, #76)
+
+---
+
 ## [0.10.0] - 2026-11-26
 
 A dashboard for coding agents under HIB, documentation rebuilt and checked against the code, and fixes for the bugs that audit turned up.

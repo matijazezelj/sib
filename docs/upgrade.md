@@ -42,6 +42,19 @@ nav_order: 9
 
 ## Version-specific notes
 
+### 0.10.1
+
+- **AI analysis:** run `make install-analysis` to rebuild the service with
+  the obfuscation fix.
+- **Coding-agent rules:** if you enabled `coding_agent_rules.yaml`, run
+  `make install-detection` on the server and `make update-rules` for fleet
+  hosts.
+- **Alloy collectors (`STACK=grafana`):** redeploy them (`make deploy-fleet`,
+  or `docker compose up -d` with the new `collectors/compose-grafana.yaml`)
+  so Alloy listens on loopback only.
+- **`make remove-fleet`** now asks before it starts. In scripts, pass
+  `CONFIRM=yes`.
+
 ### 0.10.0
 
 - **Grafana:** `make install-grafana` (or `make install`) loads the new
