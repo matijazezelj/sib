@@ -43,7 +43,9 @@ docker_host = "unix:///var/run/docker.sock"
 type = "remap"
 inputs = ["syslog", "auth_logs", "kernel_logs", "journald", "docker_logs"]
 source = '''
-.host = get_env_var("HOSTNAME") ?? "unknown"
+# hostname, like the Ansible-deployed collectors (vector.toml.j2): the Fleet
+# Overview dashboard and the host filters select on it.
+.hostname = get_env_var("HOSTNAME") ?? "unknown"
 .collector = "vector"
 '''
 
@@ -54,7 +56,7 @@ source = '''
 [sinks.victorialogs]
 type = "http"
 inputs = ["add_labels"]
-uri = "http://${SIB_SERVER:-localhost}:9428/insert/jsonline?_stream_fields=host,collector&_msg_field=message&_time_field=timestamp"
+uri = "http://${SIB_SERVER:-localhost}:9428/insert/jsonline?_stream_fields=hostname,collector&_msg_field=message&_time_field=timestamp"
 encoding.codec = "json"
 compression = "gzip"
 batch.max_bytes = 1048576
