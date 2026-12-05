@@ -118,9 +118,44 @@ def test_pinned_model_is_a_single_tier():
     assert p.tiers == [{"model": "claude-opus-5-5", "effort": "high"}]
 
 
-def test_custom_tiers_win_over_model():
-    p = AnthropicProvider("k", model="claude-opus-5-5", tiers=[{"model": "claude-sonnet-5-5"}])
+def test_pinned_model_wins_over_tiers():
+    # The shipped config.yaml always sets tiers; ANTHROPIC_MODEL must still pin.
+    p = AnthropicProvider("k", model="claude-opus-5-5", effort="high",
+                          tiers=[{"model": "claude-sonnet-5-5"}])
+    assert p.tiers == [{"model": "claude-opus-5-5", "effort": "high"}]
+
+
+def test_tiers_used_without_model():
+    p = AnthropicProvider("k", model="", tiers=[{"model": "claude-sonnet-5-5"}])
     assert p.tiers == [{"model": "claude-sonnet-5-5", "effort": "medium"}]
+
+
+SHIPPED_ANTHROPIC = {
+    "api_key": "k", "model": "${ANTHROPIC_MODEL:-}", "effort": "${ANTHROPIC_EFFORT:-medium}",
+    "tiers": [{"model": "claude-haiku-5-5", "effort": "medium"},
+              {"model": "claude-haiku-5-5", "effort": "high"},
+              {"model": "claude-sonnet-5-5", "effort": "medium"}],
+}
+
+
+def _provider_from(monkeypatch, **env):
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    cfg = analyzer.expand_env_vars({"analysis": {"provider": "anthropic",
+                                                 "anthropic": dict(SHIPPED_ANTHROPIC)}})
+    a = analyzer.AlertAnalyzer.__new__(analyzer.AlertAnalyzer)
+    a.config = cfg
+    return a._create_provider()
+
+
+def test_shipped_config_pins_with_env(monkeypatch):
+    p = _provider_from(monkeypatch, ANTHROPIC_MODEL="claude-sonnet-5-5", ANTHROPIC_EFFORT="low")
+    assert p.tiers == [{"model": "claude-sonnet-5-5", "effort": "low"}]
+
+
+def test_shipped_config_ladder_without_env(monkeypatch):
+    p = _provider_from(monkeypatch, ANTHROPIC_MODEL="")
+    assert p.tiers == SHIPPED_ANTHROPIC["tiers"]
 
 
 def test_config_wiring(monkeypatch):

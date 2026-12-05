@@ -144,11 +144,10 @@ The CLI prints the tiers used and the estimated cost per alert. With `--json`,
 the same record (tiers tried, tokens, estimated cost) is in the `llm` field.
 The API does not return it.
 
-To use one model for everything, delete the `tiers` list from
-`analysis/config.yaml`, set `ANTHROPIC_MODEL` (and optionally
-`ANTHROPIC_EFFORT`, default `medium`) in `.env`, and run
-`make install-analysis` and `make restart-analysis`. While `tiers` is present,
-`ANTHROPIC_MODEL` has no effect.
+To use one model for everything, set `ANTHROPIC_MODEL` (and optionally
+`ANTHROPIC_EFFORT`, default `medium`) in `.env` and run
+`make install-analysis`. A pinned model replaces the `tiers` ladder; leave
+`ANTHROPIC_MODEL` empty to use the ladder again.
 
 ---
 

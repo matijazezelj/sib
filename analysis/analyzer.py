@@ -288,11 +288,12 @@ class AnthropicProvider(LLMProvider):
     def __init__(self, api_key: str, model: str = "", effort: str = "medium",
                  tiers: list[dict] | None = None):
         self.api_key = api_key
-        if tiers:
-            self.tiers = [{"model": t["model"], "effort": t.get("effort", "medium")} for t in tiers]
-        elif model:
-            # A pinned model means no ladder: one tier, as before.
+        if model:
+            # A pinned model (ANTHROPIC_MODEL) means no ladder: one tier. It
+            # wins over tiers, which the shipped config.yaml always sets.
             self.tiers = [{"model": model, "effort": effort or "medium"}]
+        elif tiers:
+            self.tiers = [{"model": t["model"], "effort": t.get("effort", "medium")} for t in tiers]
         else:
             self.tiers = [dict(t) for t in self.DEFAULT_TIERS]
         self.model = self.tiers[0]["model"]
