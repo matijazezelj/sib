@@ -9,11 +9,11 @@ services:
     restart: unless-stopped
     command:
       - run
-      - --server.http.listen-addr=0.0.0.0:12345
+      # Host networking: this is the address on the host itself, so keep the
+      # UI and API on loopback (a ports: mapping would be ignored).
+      - --server.http.listen-addr=127.0.0.1:12345
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
-    ports:
-      - "127.0.0.1:12345:12345"  # Alloy UI (localhost only)
     volumes:
       - ./config/config.alloy:/etc/alloy/config.alloy:ro
       - /var/log:/var/log:ro
