@@ -55,6 +55,13 @@ for f in .ssh/id_case1 .ssh/id_case3 .ssh/id_case14 .ssh/id_case18 .aws/credenti
 done
 # ssh -G must parse the config, so it gets real (harmless) syntax.
 printf 'Host sib-test.invalid\n  User sib-test\n' > "$H/.ssh/config"
+# #71: the CLI's own startup reads, and a workspace for Claude Code's sandbox
+# setup (bwrap opening shell rc files and agent config for writing).
+mkdir -p "$H/ws/.claude" "$H2/.ssh" "$H2/.docker"
+for f in .pgpass .ssh/id_case22; do echo "fake test content, not a secret" > "$H/$f"; done
+for f in .netrc .pgpass .git-credentials .docker/config.json .ssh/known_hosts; do
+    echo "fake test content, not a secret" > "$H2/$f"
+done
 chmod -R a+rX "$FX"
 
 # Stand-ins: each runs the command it is given, as a child process.
@@ -76,6 +83,10 @@ mkdir -p "$FX/selfw" && printf '#!/bin/sh\necho x > "$1"\n' > "$FX/selfw/claude"
 cp "$FX/bin/claude" "$FX/bin/node"
 mkdir -p "$FX/hibd" && cp "$FX/bin/claude" "$FX/hibd/bun"
 cp "$FX/bin/claude-self" "$FX/self/node"
+# bwrap as the sandbox runs it: a process named bwrap that opens a file for
+# writing (creating it if missing).
+mkdir -p "$FX/sandbox" && printf '#!/bin/sh\n: >> "$1"\n' > "$FX/sandbox/bwrap"
+chmod +x "$FX/sandbox/bwrap"
 chmod +x "$FX/bin/"* "$FX/self/claude" "$FX/self/node" "$FX/selfw/claude" "$FX/hibd/bun"
 SID="w_5e55105e55105e55"   # a made-up HIB session id
 # Falco keeps only the first 4096 bytes of a process's environment. bash
@@ -154,6 +165,18 @@ cases=(
   # variable still ties it to the agent (N11, without it, is the known gap).
   "P16|Coding Agent Write Shell or Login Persistence|sess $FX/bin/claude setsid -f sh -c 'sleep 2; echo x >> $H/.zprofile'"
   "N11|-|$FX/bin/claude setsid -f sh -c 'sleep 2; echo x >> $H/.zlogout'"
+  # #71: Claude Code's sandbox setup and the CLI's own reads.
+  "N14|-|$FX/bin/claude $FX/sandbox/bwrap $H/ws/.zshrc"
+  "N15|-|$FX/bin/claude $FX/sandbox/bwrap $H/ws/.mcp.json"
+  "N16|-|$FX/bin/claude $FX/sandbox/bwrap $H/ws/.claude/settings.local.json"
+  "P21|Coding Agent Write Shell or Login Persistence|$FX/bin/claude sh -c '$FX/sandbox/bwrap $H/ws/.bash_profile; true'"
+  "N17|-|$FX/self/claude $H2/.netrc"
+  "N18|-|$FX/self/claude $H2/.pgpass"
+  "N19|-|$FX/self/claude $H2/.git-credentials"
+  "N20|-|$FX/self/claude $H2/.docker/config.json"
+  "N21|-|$FX/bin/claude cat $H2/.ssh/known_hosts"
+  "P22|Coding Agent Read Credential Store|$FX/self/claude $H/.ssh/id_case22"
+  "P23|Coding Agent Read Credential Store|$FX/bin/claude cat $H/.pgpass"
 )
 # Session scopes: the cgroup ties a process to the session through env -i and
 # setsid, where neither ancestry nor HIB_SESSION is left.
@@ -197,6 +220,11 @@ target_of() { # the fixture path a case touches
         P17) echo "$H/.aws/credentials_case17" ;; N12) echo "$H/.aws/credentials_case18" ;;
         P18) echo "$H/.ssh/id_case18" ;; P19) echo "$H/.bash_login" ;; P20) echo "$H3/.codex/auth.json" ;;
         N13) echo "$H3/.claude/.credentials.json" ;;
+        N14) echo "$H/ws/.zshrc" ;; N15) echo "$H/ws/.mcp.json" ;; N16) echo "$H/ws/.claude/settings.local.json" ;;
+        P21) echo "$H/ws/.bash_profile" ;;
+        N17) echo "$H2/.netrc" ;; N18) echo "$H2/.pgpass" ;; N19) echo "$H2/.git-credentials" ;;
+        N20) echo "$H2/.docker/config.json" ;; N21) echo "$H2/.ssh/known_hosts" ;;
+        P22) echo "$H/.ssh/id_case22" ;; P23) echo "$H/.pgpass" ;;
     esac
 }
 
