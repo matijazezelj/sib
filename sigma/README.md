@@ -2,6 +2,8 @@
 
 SIB includes tooling to convert [Sigma](https://github.com/SigmaHQ/sigma) rules to Falco rules, LogQL (Loki) and LogsQL (VictoriaLogs) alerts. It handles only simple rules, so check its output before you use it. Full guide: [docs/sigma-rules.md](../docs/sigma-rules.md).
 
+> **Warning:** the Sigma `condition` isn't parsed yet ([#60](https://github.com/matijazezelj/sib/issues/60)): `selection and not filter` becomes `selection and filter`, and a rule with nothing to convert matches every process start. Edit converted rules by hand before loading them.
+
 ## What is Sigma?
 
 Sigma is a generic and open signature format that allows you to describe relevant log events in a straightforward manner. It's the "YARA for logs" - a universal detection rule format that can be converted to various SIEM systems.

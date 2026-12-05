@@ -84,3 +84,6 @@ threatintel/feeds/
 threatintel/falco_threatintel_rules.yaml
 threatintel/lookup-ip.sh
 detection/config/rules/falco_threatintel_rules.yaml
+
+# sigma2sib output (written next to the Sigma rules)
+sigma/rules/converted_*.yaml

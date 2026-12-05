@@ -21,6 +21,8 @@ Convert simple Sigma rules to Falco rules, LogQL or LogsQL.
 
 It handles only a small part of the Sigma format, and its output can be wrong without any error. Read [What the converter handles](#what-the-converter-handles) and check every converted rule before you load it.
 
+> **Warning:** the converter doesn't parse the Sigma `condition` yet ([#60](https://github.com/matijazezelj/sib/issues/60)). The most common shape, `selection and not filter`, becomes `selection and filter`: the exclusion turns into a requirement, so the rule fires on the wrong events, or on none. A rule with nothing it can convert matches every process start. Several of the bundled samples are affected. Treat converted rules as a starting point to edit by hand, not as rules to load as they are.
+
 ---
 
 ## Quick Start
@@ -168,7 +170,8 @@ SIB doesn't copy these files anywhere and sets up no alert delivery for them (no
 | `re` and other modifiers | Not converted correctly: `re` is never treated as a regular expression, others become `contains` |
 | `*` wildcards | Handled for single values, not inside lists |
 | Numbers as single values, keyword lists | Dropped. A rule left with no conditions matches every process start |
-| `condition` | Not parsed. If it contains `1 of` or `any of`, every clause is joined with `or`, otherwise with `and`. `or` and `not` are ignored |
+| `condition` | Not parsed ([#60](https://github.com/matijazezelj/sib/issues/60)). If it contains `1 of` or `any of`, every clause is joined with `or`, otherwise with `and`. `or` and `not` are ignored, so a `not filter` becomes a requirement |
+| Its own output | `converted_*.yaml` files in the input directory are read back as Sigma input on the next run; delete them before converting again |
 | Aggregations, correlation | Not supported |
 | `logsource` category | Ignored for Falco: every rule starts with `spawned_process`, so only process rules work as written |
 
