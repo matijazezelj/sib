@@ -102,7 +102,7 @@
           - run
           - /etc/alloy/config.alloy
           - --storage.path=/tmp/alloy
-          - --server.http.listen-addr=0.0.0.0:12345
+          - --server.http.listen-addr=127.0.0.1:12345
       tags: alloy
 
 # ============================================================================
@@ -179,7 +179,7 @@
           Type=simple
           ExecStart=/usr/local/bin/alloy run /etc/alloy/config.alloy \
             --storage.path=/var/lib/alloy \
-            --server.http.listen-addr=0.0.0.0:12345
+            --server.http.listen-addr=127.0.0.1:12345
           Restart=always
           RestartSec=5
           Environment="HOST_ROOT=/"
@@ -213,14 +213,14 @@
 
 - name: Wait for Alloy to start
   ansible.builtin.wait_for:
-    host: localhost
+    host: 127.0.0.1
     port: 12345
     timeout: 30
   tags: alloy
 
 - name: Verify Alloy is running
   ansible.builtin.uri:
-    url: http://localhost:12345/-/ready
+    url: http://127.0.0.1:12345/-/ready
     method: GET
     status_code: 200
   register: alloy_health
