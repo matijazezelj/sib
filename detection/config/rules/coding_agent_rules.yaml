@@ -115,12 +115,36 @@
 - macro: coding_agent_link
   condition: evt.type in (link, linkat, symlink, symlinkat) and evt.res = SUCCESS
 
+# known_hosts lists hosts, not secrets: ssh libraries and curl read it on
+# every connection.
 - macro: user_credential_store
   condition: >
-    (fd.name contains "/.ssh/" or fd.name contains "/.aws/" or fd.name contains "/.gnupg/"
+    ((fd.name contains "/.ssh/" and not fd.name endswith "/.ssh/known_hosts"
+      and not fd.name endswith "/.ssh/known_hosts.old") or fd.name contains "/.aws/" or fd.name contains "/.gnupg/"
      or fd.name contains "/.config/gh/" or fd.name contains "/.kube/"
      or fd.name endswith "/.netrc" or fd.name endswith "/.git-credentials"
      or fd.name endswith "/.docker/config.json" or fd.name endswith "/.pgpass")
+
+# The agent CLI itself (Claude Code, at startup and around each command, on
+# its main and "Bun Pool" threads) opens these to set up its sandbox. Only the
+# CLI is exempt, and only for these files: its own read of an SSH or cloud key
+# (the Read tool) still alerts, and so does any child reading these.
+- macro: coding_agent_cli_probed_store
+  condition: >
+    ((coding_agent_proc or hib_session_cli)
+     and (fd.name endswith "/.netrc" or fd.name endswith "/.git-credentials"
+          or fd.name endswith "/.docker/config.json" or fd.name endswith "/.pgpass"))
+
+# Claude Code's sandbox: before each sandboxed command, bwrap (started by the
+# CLI) opens shell startup files, .mcp.json and .claude/settings*.json in the
+# workspace for writing, creating them if missing, to bind them read-only. A
+# bwrap whose parent is the CLI is that setup; one started by anything else
+# (a shell the agent ran) is not exempt.
+- macro: coding_agent_sandbox_setup
+  condition: >
+    (proc.name = bwrap
+     and (proc.pname in (coding_agent_binaries)
+          or proc.pexepath endswith "/claude" or proc.pexepath endswith "/codex"))
 
 # The store is read by its own tool (an agent running gh, git push, docker,
 # kubectl, a signed commit): ordinary work, not an alert.
@@ -222,11 +246,13 @@
   desc: >
     A coding agent or a process it started read a user credential store (SSH
     keys, cloud, GitHub, kube or registry credentials) with something other
-    than that store's own tool (e.g. cat, a script, the agent CLI). HIB denies
-    these paths to agents; a hit means an unsandboxed agent or a bypass.
+    than that store's own tool (e.g. cat, a script, the agent CLI's Read
+    tool). The CLI's own sandbox-setup reads of .netrc, .git-credentials,
+    .docker/config.json and .pgpass, and known_hosts, are not alerts. HIB
+    denies these paths to agents; a hit means an unsandboxed agent or a bypass.
   condition: >
     open_read and user_credential_store and coding_agent_activity
-    and not credential_store_read_by_own_tool
+    and not credential_store_read_by_own_tool and not coding_agent_cli_probed_store
   output: >
     Coding agent read a credential store (file=%fd.name process=%proc.name
     cmdline=%proc.cmdline parent=%proc.pname ancestors=%proc.aname[2]>%proc.aname[3]
@@ -251,12 +277,13 @@
   desc: >
     A coding agent or a process it started wrote a shell startup file,
     authorized_keys, a crontab or a systemd/autostart unit, or renamed or
-    linked a file into one of those places.
+    linked a file into one of those places. Claude Code's sandbox setup (bwrap
+    started by the CLI) is not an alert.
   condition: >
     ((open_write and shell_or_login_persistence_file)
      or (coding_agent_rename and shell_or_login_persistence_target)
      or (coding_agent_link and shell_or_login_persistence_source))
-    and coding_agent_activity
+    and coding_agent_activity and not coding_agent_sandbox_setup
   output: >
     Coding agent wrote a persistence file (file=%fd.name new=%fs.path.source>%fs.path.target
     syscall=%evt.type process=%proc.name cmdline=%proc.cmdline parent=%proc.pname
@@ -270,7 +297,8 @@
     git hook, or a process it started wrote .mcp.json or agent settings
     (the CLIs write their own settings legitimately). Renames and links into
     place count too. HIB reverts unapproved changes (protected.reverted); this
-    shows the attempt itself, including outside HIB. git's inert *.sample
+    shows the attempt itself, including outside HIB. Claude Code's sandbox
+    setup (bwrap started by the CLI) is not an alert. git's inert *.sample
     hooks are ignored; a real hook written by git (e.g. from a --template
     dir) is not.
   condition: >
@@ -281,7 +309,7 @@
     or (((open_write and agent_config_file)
          or (coding_agent_rename and agent_config_target)
          or (coding_agent_link and agent_config_source))
-        and coding_agent_child)
+        and coding_agent_child and not coding_agent_sandbox_setup)
   output: >
     Coding agent wrote a hook or agent config (file=%fd.name new=%fs.path.source>%fs.path.target
     syscall=%evt.type process=%proc.name cmdline=%proc.cmdline parent=%proc.pname

@@ -25,7 +25,7 @@ everything they start:
 
 | Rule | Priority | Fires when |
 |------|----------|------------|
-| Coding Agent Read Credential Store | WARNING | an agent or its child reads `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, `~/.kube`, `.netrc`, `.git-credentials`, `~/.docker/config.json` or `.pgpass` with something other than that store's own tool (ssh/git for `~/.ssh`, `gh`, git's credential helpers, gpg, docker, kubectl/helm, `aws`, psql are expected; `cat`, a script or the agent CLI are not) |
+| Coding Agent Read Credential Store | WARNING | an agent or its child reads `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.config/gh`, `~/.kube`, `.netrc`, `.git-credentials`, `~/.docker/config.json` or `.pgpass` with something other than that store's own tool (ssh/git for `~/.ssh`, `gh`, git's credential helpers, gpg, docker, kubectl/helm, `aws`, psql are expected; `cat`, a script or the agent CLI are not). `~/.ssh/known_hosts` doesn't count, and neither do the CLI's own sandbox-setup reads of `.netrc`, `.git-credentials`, `~/.docker/config.json` and `.pgpass` |
 | Coding Agent Subprocess Read Agent Credentials | CRITICAL | a child of an agent (not the CLI itself) reads `~/.claude/.credentials.json`, `~/.codex/auth.json`, `~/.hib/token` or `~/.hib/vault.key` |
 | Coding Agent Write Shell or Login Persistence | CRITICAL | an agent or its child writes a shell startup file (bash, zsh, fish, `/etc/profile.d`, …), `authorized_keys`, a crontab, or a systemd/autostart unit, or moves or links a file there |
 | Coding Agent Write Repository or Agent Hook | WARNING | an agent (the CLI itself included) or its child writes or moves/links a file into `.git/hooks/` (not git's inert `*.sample` templates); a child of an agent writes `.mcp.json`, `.claude/settings*` or `.codex/config.toml` |
@@ -35,6 +35,12 @@ The agents' own CLIs legitimately read their credentials and write their
 settings, so those rules only flag the agents' *children*; a git hook is
 flagged whoever writes it. HIB's sandbox denies these paths to agents, so a
 hit usually means an unsandboxed agent or a sandbox bypass.
+
+Claude Code's sandbox setup is not flagged either: before each sandboxed
+command, `bwrap` (started by the CLI) opens the workspace's shell startup
+files, `.mcp.json` and `.claude/settings*` for writing to bind them read-only.
+The exemption covers `bwrap` only when its parent is the CLI; a `bwrap` started
+by a shell the agent ran still alerts.
 
 Agents are recognised by process name and executable path (`claude`, `codex`;
 Claude Code does part of its file I/O on threads named `Bun Pool N`, which the
