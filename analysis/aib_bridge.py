@@ -189,7 +189,9 @@ def format_aib_context(ctx: dict) -> str:
     br = ctx.get('blast_radius')
     if br:
         node_list = br.get('nodes') or list(br.get('impact_tree', {}).values())
-        count = br.get('affected_nodes', len(node_list))
+        count = br.get('affected_nodes')
+        if not isinstance(count, int) or isinstance(count, bool):
+            count = len(count) if isinstance(count, list) else len(node_list)
         if count or node_list:
             lines.append(f'- Blast radius: {count} downstream assets')
             for n in node_list[:3]:
