@@ -9,6 +9,15 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [0.10.3] - 2026-12-06
+
+SELinux support: SIB now runs on RHEL, Rocky, Alma and Fedora hosts with SELinux enforcing, with Podman or Docker.
+
+### Fixed
+- On SELinux-enforcing hosts, containers couldn't read SIB's bind-mounted config (falcosidekick, VictoriaMetrics, Grafana provisioning). SIB's own config, rules, certs and secrets are now mounted with `:z`; services that read host paths (node-exporter, Vector, the Ansible runner, the fleet collectors and Alloy) run with `label=disable`, so host directories are never relabeled. No change on hosts without SELinux (#5, #89)
+
+---
+
 ## [0.10.2] - 2026-12-05
 
 Fixes for the remaining open bugs from the 0.10.0 audit, and loopback-only listeners on VM-stack collectors.

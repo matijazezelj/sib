@@ -42,6 +42,14 @@ nav_order: 9
 
 ## Version-specific notes
 
+### 0.10.3
+
+- **SELinux hosts (RHEL, Rocky, Alma, Fedora):** run `make install` (and
+  `make deploy-fleet` if you have fleet hosts) to recreate the containers
+  with the new mount options; `make restart` keeps the old ones. If you
+  added `:z` to the compose files by hand, drop those edits before pulling.
+  Nothing to do on hosts without SELinux.
+
 ### 0.10.2
 
 - **AI analysis:** `make install-analysis`. If `.env` sets `ANTHROPIC_MODEL`,
