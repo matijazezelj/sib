@@ -75,6 +75,30 @@ sudo usermod -aG docker $USER
 # Log out and back in completely
 ```
 
+### Permission Denied Reading Config (SELinux)
+
+**Error**: containers exit with `permission denied` on their own config, for example
+`stat /etc/falcosidekick/config.yaml: permission denied`,
+`cannot read "/etc/prometheus/prometheus.yml"` or Grafana's
+`can't read dashboard provisioning files`.
+
+**Cause**: SELinux in enforcing mode (RHEL, Rocky, Alma, Fedora), most often
+with Podman. Containers can't read bind-mounted files that still carry their
+host label.
+
+**Solution**: update SIB. Since 0.10.3 the compose files mount SIB's own
+config with `:z`, so the runtime relabels it for container access, and the
+services that read host paths (node-exporter, Vector, the Ansible runner, the
+fleet collectors) run with `label=disable`, so `/`, `/var/log` and `~/.ssh` are
+never relabeled. Recreate the containers after updating (`make restart`
+keeps the old mount options):
+```bash
+make install
+make deploy-fleet   # only if you have fleet hosts
+```
+Don't add `:z` to host paths such as `/`, `/etc`, `/var/log` or `~/.ssh`
+yourself: relabeling them can lock you out of the host.
+
 ---
 
 ## Falco Issues

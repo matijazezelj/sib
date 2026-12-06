@@ -124,6 +124,10 @@
         image: "{{ node_exporter_image }}"
         state: started
         restart_policy: unless-stopped
+        # SELinux hosts (RHEL/Rocky/Fedora): host paths are mounted as-is,
+        # so opt out of label separation rather than relabel them.
+        security_opts:
+          - label=disable
         network_mode: host
         pid_mode: host
         hostname: "{{ inventory_hostname }}"
@@ -146,6 +150,10 @@
         image: "{{ vmagent_image }}"
         state: started
         restart_policy: unless-stopped
+        # SELinux hosts (RHEL/Rocky/Fedora): host paths are mounted as-is,
+        # so opt out of label separation rather than relabel them.
+        security_opts:
+          - label=disable
         network_mode: host
         hostname: "{{ inventory_hostname }}"
         command:
@@ -164,6 +172,10 @@
         image: "{{ vector_image | default('timberio/vector:0.55.0-alpine') }}"
         state: started
         restart_policy: unless-stopped
+        # SELinux hosts (RHEL/Rocky/Fedora): host paths are mounted as-is,
+        # so opt out of label separation rather than relabel them.
+        security_opts:
+          - label=disable
         network_mode: host
         hostname: "{{ inventory_hostname }}"
         env:

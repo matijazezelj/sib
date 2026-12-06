@@ -25,6 +25,8 @@ Get SIB up and running on your system.
 
 > ⚠️ **Podman must run as root (rootful mode)** — Falco requires kernel access to monitor syscalls.
 
+> ℹ️ **SELinux (RHEL, Rocky, Alma, Fedora)** works in enforcing mode: SIB's config mounts carry `:z`, and the containers that read host paths run with `label=disable`. See [Troubleshooting](troubleshooting.md#permission-denied-reading-config-selinux) if a container can't read its config.
+
 ### System Requirements
 
 - **Linux kernel** 5.8+ (for modern_ebpf driver)

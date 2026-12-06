@@ -10,7 +10,7 @@ services:
       - "${STORAGE_BIND:-127.0.0.1}:${LOKI_PORT:-3100}:3100"
     command: -config.file=/etc/loki/loki-config.yml
     volumes:
-      - ./config/loki-config.yml:/etc/loki/loki-config.yml:ro
+      - ./config/loki-config.yml:/etc/loki/loki-config.yml:ro,z
       - loki-data:/loki
     networks:
       - sib-network
@@ -38,7 +38,7 @@ services:
       - '--web.enable-remote-write-receiver'
     volumes:
       # Generated from config/prometheus.yml by make install-storage-grafana
-      - ./config/generated/prometheus-grafana.yml:/etc/prometheus/prometheus.yml:ro
+      - ./config/generated/prometheus-grafana.yml:/etc/prometheus/prometheus.yml:ro,z
       # Client certificate for scraping Falcosidekick when MTLS_ENABLED=true (empty otherwise)
       - sib-scraper-tls-grafana:/scraper-tls:ro
       - prometheus-data:/prometheus

@@ -91,6 +91,10 @@
         image: "grafana/alloy:{{ alloy_version }}"
         state: started
         restart_policy: unless-stopped
+        # SELinux hosts (RHEL/Rocky/Fedora): host paths are mounted as-is,
+        # so opt out of label separation rather than relabel them.
+        security_opts:
+          - label=disable
         network_mode: host
         pid_mode: host
         volumes: "{{ alloy_volumes }}"

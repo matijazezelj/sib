@@ -6,10 +6,10 @@ services:
     ports:
       - "${ANALYSIS_BIND:-127.0.0.1}:${ANALYSIS_PORT:-5000}:5000"
     volumes:
-      - ./config.yaml:/app/config.yaml:ro
+      - ./config.yaml:/app/config.yaml:ro,z
       - analysis-cache:/app/cache
       # File-based secrets: point *_FILE at /app/secrets/<name> (see secrets/README.md)
-      - ../secrets:/app/secrets:ro
+      - ../secrets:/app/secrets:ro,z
     networks:
       - sib-network
     # Lets OLLAMA_URL reach an Ollama on the Docker host (Linux needs this mapping)

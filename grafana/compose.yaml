@@ -27,9 +27,9 @@ services:
       - GRAFANA_HEARTBEAT_URL=${GRAFANA_HEARTBEAT_URL:-}
     volumes:
       - grafana-data:/var/lib/grafana
-      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
-      - ./provisioning/alerting:/etc/grafana/provisioning/alerting:ro
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro,z
+      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro,z
+      - ./provisioning/alerting:/etc/grafana/provisioning/alerting:ro,z
     networks:
       - sib-network
     healthcheck:

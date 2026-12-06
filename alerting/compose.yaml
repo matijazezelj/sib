@@ -11,9 +11,9 @@ services:
     ports:
       - "${SIDEKICK_BIND_ADDR:-127.0.0.1}:${SIDEKICK_PORT:-2801}:2801"
     volumes:
-      - ./config/config.yaml:/etc/falcosidekick/config.yaml:ro
+      - ./config/config.yaml:/etc/falcosidekick/config.yaml:ro,z
       # mTLS certificates (mounted when MTLS_ENABLED=true)
-      - ../certs:/certs:ro
+      - ../certs:/certs:ro,z
     command: ["-c", "/etc/falcosidekick/config.yaml"]
     environment:
       - DEBUG=${SIDEKICK_DEBUG:-false}
