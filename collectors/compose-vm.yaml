@@ -20,7 +20,7 @@ services:
       # ingestion endpoints) on loopback; it only pushes to SIB.
       - "-httpListenAddr=127.0.0.1:8429"
     volumes:
-      - ./config/vmagent.yml:/etc/vmagent/config.yml:ro
+      - ./config/vmagent.yml:/etc/vmagent/config.yml:ro,z
       - vmagent-data:/vmagent-data
     network_mode: host
 
@@ -29,6 +29,10 @@ services:
     container_name: sib-node-exporter
     hostname: ${HOSTNAME:-collector}
     restart: unless-stopped
+    # Reads host paths (/proc, /sys, /, /var/log, the Docker socket) that
+    # must not be relabeled: opt out of SELinux separation instead of :z.
+    security_opt:
+      - label=disable
     command:
       - '--path.procfs=/host/proc'
       - '--path.sysfs=/host/sys'
@@ -48,8 +52,12 @@ services:
     container_name: sib-vector
     hostname: ${HOSTNAME:-collector}
     restart: unless-stopped
+    # Reads host paths (/proc, /sys, /, /var/log, the Docker socket) that
+    # must not be relabeled: opt out of SELinux separation instead of :z.
+    security_opt:
+      - label=disable
     volumes:
-      - ./config/vector.toml:/etc/vector/vector.toml:ro
+      - ./config/vector.toml:/etc/vector/vector.toml:ro,z
       - /var/log:/var/log:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - vector-data:/var/lib/vector

@@ -4,6 +4,10 @@ services:
       context: .
       dockerfile: Dockerfile
     image: sib-ansible:${SIB_ANSIBLE_VERSION:-local}
+    # Mounts ~/.ssh and the SSH agent socket, which must not be relabeled:
+    # opt out of SELinux separation (Podman/RHEL) instead of using :z.
+    security_opt:
+      - label=disable
     volumes:
       # Mount ansible directory
       - .:/ansible:ro

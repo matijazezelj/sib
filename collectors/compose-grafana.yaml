@@ -15,7 +15,7 @@ services:
       - --storage.path=/var/lib/alloy/data
       - /etc/alloy/config.alloy
     volumes:
-      - ./config/config.alloy:/etc/alloy/config.alloy:ro
+      - ./config/config.alloy:/etc/alloy/config.alloy:ro,z
       - /var/log:/var/log:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
