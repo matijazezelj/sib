@@ -70,7 +70,10 @@ SIGMA_TO_LOGSQL_FIELDS = {
 def load_sigma_rule(path: Path) -> Dict[str, Any]:
     """Load a Sigma rule from YAML file."""
     with open(path, 'r') as f:
-        return yaml.safe_load(f)
+        rule = yaml.safe_load(f)
+    if not isinstance(rule, dict):
+        raise ValueError('Expected a Sigma rule mapping')
+    return rule
 
 
 def sigma_priority_to_falco(level: str) -> str:
@@ -108,76 +111,134 @@ SIGMA_MODIFIER_TO_FALCO_OP = {
     'contains': 'contains',
     'endswith': 'endswith',
     'startswith': 'startswith',
-    're': 'pmatch',
     'equals': '=',
 }
 
-
-def _parse_sigma_field(field: str):
-    """Split 'FieldName|modifier' into (falco_field, operator).
-    Returns (falco_field_name, falco_operator).
-    """
-    if '|' in field:
-        field_name, modifier = field.split('|', 1)
-        # 'contains|all' → still 'contains' at the clause level; AND logic handled above
-        modifier = modifier.split('|')[0]
-    else:
-        field_name, modifier = field, 'equals'
-    falco_field = SIGMA_TO_FALCO_FIELDS.get(field_name, field_name.lower())
-    operator = SIGMA_MODIFIER_TO_FALCO_OP.get(modifier, 'contains')
-    return falco_field, operator
+FALCO_EVENT_GUARDS = {
+    'process_creation': 'spawned_process',
+    # Unix socket paths are accessed through connect, not a regular file open.
+    'file_access': '(open_read or (evt.type = connect and fd.typechar = u))',
+    'file_change': 'open_write',
+    'network_connection': 'outbound',
+}
 
 
-def _falco_clause(falco_field: str, operator: str, value: str) -> str:
-    """Build a single Falco condition clause, escaping embedded quotes."""
-    escaped = str(value).replace('\\', '\\\\').replace('"', '\\"')
-    if operator == '=':
-        return f'{falco_field} = "{escaped}"'
-    return f'{falco_field} {operator} "{escaped}"'
+def _join(operator, clauses):
+    if not clauses:
+        raise ValueError('Empty selection or value list')
+    if len(clauses) == 1:
+        return clauses[0]
+    return '(' + f' {operator} '.join(clauses) + ')'
+
+
+def _falco_clause(field, operator, value):
+    if type(value) not in (str, int) or not str(value):
+        raise ValueError(f'Unsupported value for {field}: {value!r}')
+    value = str(value)
+    if '?' in value or not value.isprintable():
+        raise ValueError(f'Unsupported pattern: {value!r}')
+    if '*' in value:
+        clean = value.strip('*')
+        if operator != '=' or not clean or '*' in clean:
+            raise ValueError(f'Unsupported wildcard pattern: {value!r}')
+        if value.startswith('*'):
+            operator = 'contains' if value.endswith('*') else 'endswith'
+        else:
+            operator = 'startswith'
+        value = clean
+    escaped = value.replace('\\', '\\\\').replace('"', '\\"')
+    return f'{field} {operator} "{escaped}"'
+
+
+def _falco_field(field, pattern):
+    if not isinstance(field, str):
+        raise ValueError(f'Invalid field: {field!r}')
+    name, *modifiers = field.split('|')
+    match_all = modifiers[-1:] == ['all']
+    if match_all:
+        modifiers.pop()
+    modifier = modifiers[0] if modifiers else 'equals'
+    if (name not in SIGMA_TO_FALCO_FIELDS or len(modifiers) > 1
+            or modifier not in SIGMA_MODIFIER_TO_FALCO_OP):
+        raise ValueError(f'Unsupported Sigma field or modifier: {field}')
+    values = pattern if isinstance(pattern, list) else [pattern]
+    clauses = [_falco_clause(SIGMA_TO_FALCO_FIELDS[name], SIGMA_MODIFIER_TO_FALCO_OP[modifier], v)
+               for v in values]
+    return _join('and' if match_all else 'or', clauses)
+
+
+def _falco_selection(selection):
+    alternatives = selection if isinstance(selection, list) else [selection]
+    clauses = []
+    for item in alternatives:
+        if not isinstance(item, dict):
+            raise ValueError('Expected a selection mapping or list of mappings')
+        clauses.append(_join('and', [_falco_field(k, v) for k, v in item.items()]))
+    return _join('or', clauses)
 
 
 def convert_detection_to_falco_condition(detection: Dict[str, Any]) -> str:
-    """Convert Sigma detection block to Falco condition."""
-    conditions = []
+    """Parse Sigma conditions with precedence not > and > or."""
+    if not isinstance(detection, dict) or not isinstance(detection.get('condition'), str):
+        raise ValueError('Expected a Sigma condition string')
+    selections = {k: v for k, v in detection.items() if k != 'condition'}
+    if any(not isinstance(k, str) for k in selections):
+        raise ValueError('Invalid selection name')
+    tokens = re.findall(r'[()]|[^()\s]+', detection['condition'])
+    tokens.reverse()
 
-    for key, value in detection.items():
-        if key == 'condition':
-            continue
+    def take():
+        if not tokens:
+            raise ValueError('Unexpected end of Sigma condition')
+        return tokens.pop()
 
-        if isinstance(value, dict):
-            for field, pattern in value.items():
-                falco_field, operator = _parse_sigma_field(field)
+    def accept(word):
+        if tokens and tokens[-1].lower() == word:
+            tokens.pop()
+            return True
+        return False
 
-                if isinstance(pattern, list):
-                    sub = [_falco_clause(falco_field, operator, p) for p in pattern]
-                    conditions.append(f'({" or ".join(sub)})')
-                elif isinstance(pattern, str):
-                    if '*' in pattern:
-                        clean = pattern.replace('*', '')
-                        if pattern.startswith('*') and pattern.endswith('*'):
-                            conditions.append(_falco_clause(falco_field, 'contains', clean))
-                        elif pattern.startswith('*'):
-                            conditions.append(_falco_clause(falco_field, 'endswith', clean))
-                        else:
-                            conditions.append(_falco_clause(falco_field, 'startswith', clean))
-                    else:
-                        conditions.append(_falco_clause(falco_field, operator, pattern))
+    def factor():
+        if accept('not'):
+            return f'not ({factor()})'
+        if accept('('):
+            result = expression()
+            if not accept(')'):
+                raise ValueError('Missing closing parenthesis')
+            return result
+        name = take()
+        if name.lower() in ('1', 'any', 'all') and accept('of'):
+            target = take()
+            if target.lower() == 'them':
+                matches = list(selections)
+            elif re.fullmatch(r'[\w-]*\*', target):
+                matches = [k for k in selections if k.startswith(target[:-1])]
+            else:
+                raise ValueError(f'Unsupported selection pattern: {target}')
+            if not matches:
+                raise ValueError(f'No selections match {target}')
+            op = 'and' if name.lower() == 'all' else 'or'
+            return _join(op, [_falco_selection(selections[k]) for k in matches])
+        if name.lower() in ('and', 'or', ')') or name not in selections:
+            raise ValueError(f'Expected a known selection, got {name!r}')
+        return _falco_selection(selections[name])
 
-        elif isinstance(value, list):
-            for item in value:
-                if isinstance(item, dict):
-                    for field, pattern in item.items():
-                        falco_field, operator = _parse_sigma_field(field)
-                        conditions.append(_falco_clause(falco_field, operator, str(pattern)))
+    def conjunction():
+        parts = [factor()]
+        while accept('and'):
+            parts.append(factor())
+        return _join('and', parts)
 
-    condition_logic = detection.get('condition', '')
+    def expression():
+        parts = [conjunction()]
+        while accept('or'):
+            parts.append(conjunction())
+        return _join('or', parts)
 
-    if 'all of' in condition_logic:
-        return ' and '.join(conditions) if conditions else 'evt.type = execve'
-    elif '1 of' in condition_logic or 'any of' in condition_logic:
-        return ' or '.join(conditions) if conditions else 'evt.type = execve'
-    else:
-        return ' and '.join(conditions) if conditions else 'evt.type = execve'
+    result = expression()
+    if tokens:
+        raise ValueError(f'Unexpected token in condition: {tokens[-1]!r}')
+    return result
 
 
 def convert_detection_to_logql(detection: Dict[str, Any], logsource: Dict[str, Any]) -> str:
@@ -238,7 +299,11 @@ def sigma_to_falco(sigma: Dict[str, Any], source_file: str = '') -> str:
     logsource = sigma.get('logsource', {})
     
     # Convert to Falco format
-    rule_name = title.replace(' ', '_').replace('-', '_')
+    if not isinstance(logsource, dict) or logsource.get('product', 'linux') != 'linux':
+        raise ValueError(f'Unsupported Falco log source: {logsource}')
+    guard = FALCO_EVENT_GUARDS.get(logsource.get('category'))
+    if not guard:
+        raise ValueError(f'Unsupported Falco log source: {logsource}')
     priority = sigma_priority_to_falco(level)
     mitre_tags = extract_mitre_tags(tags)
     condition = convert_detection_to_falco_condition(detection)
@@ -249,7 +314,7 @@ def sigma_to_falco(sigma: Dict[str, Any], source_file: str = '') -> str:
 - rule: {title}
   desc: "{description}"
   condition: >
-    spawned_process and
+    {guard} and
     {condition}
   output: >
     Sigma Alert: {title}
@@ -406,7 +471,12 @@ def convert_file(input_path: Path, output_format: str = 'both') -> None:
 
 def convert_directory(input_dir: Path, output_format: str = 'both') -> None:
     """Convert all Sigma rules in a directory."""
-    rules_found = list(input_dir.glob('**/*.yml')) + list(input_dir.glob('**/*.yaml'))
+    rules_found = sorted(
+        path for path in input_dir.rglob('*')
+        if path.suffix in ('.yml', '.yaml') and not path.name.startswith('converted_')
+        and path.is_file()
+    )
+    failed = False
     
     if not rules_found:
         print(f"No Sigma rules found in {input_dir}")
@@ -435,7 +505,8 @@ def convert_directory(input_dir: Path, output_format: str = 'both') -> None:
                 
             print(f"  ✓ {rule_path.name}")
         except Exception as e:
-            print(f"  ✗ {rule_path.name}: {e}")
+            failed = True
+            print(f"  ✗ {rule_path}: {e}", file=sys.stderr)
     
     if output_format in ('falco', 'both', 'all') and all_falco_rules:
         output_file = input_dir / 'converted_falco_rules.yaml'
@@ -464,6 +535,9 @@ def convert_directory(input_dir: Path, output_format: str = 'both') -> None:
             yaml.dump(all_logsql_rules, f, default_flow_style=False)
         print(f"✓ LogsQL alerts saved to: {output_file}")
 
+    if failed:
+        raise ValueError('Some Sigma rules could not be converted')
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -487,13 +561,15 @@ def main():
         print(f"Error: {args.input} does not exist")
         sys.exit(1)
     
-    if args.input.is_file():
-        convert_file(args.input, args.output)
-    elif args.input.is_dir():
-        convert_directory(args.input, args.output)
-    else:
-        print(f"Error: {args.input} is not a file or directory")
-        sys.exit(1)
+    try:
+        if args.input.is_file():
+            convert_file(args.input, args.output)
+        elif args.input.is_dir():
+            convert_directory(args.input, args.output)
+        else:
+            parser.error(f'{args.input} is not a file or directory')
+    except (ValueError, yaml.YAMLError) as exc:
+        parser.exit(1, f'{args.input}: {exc}\n')
 
 
 if __name__ == '__main__':

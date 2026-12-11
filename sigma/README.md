@@ -2,7 +2,7 @@
 
 SIB includes tooling to convert [Sigma](https://github.com/SigmaHQ/sigma) rules to Falco rules, LogQL (Loki) and LogsQL (VictoriaLogs) alerts. It handles only simple rules, so check its output before you use it. Full guide: [docs/sigma-rules.md](../docs/sigma-rules.md).
 
-> **Warning:** the Sigma `condition` isn't parsed yet ([#60](https://github.com/matijazezelj/sib/issues/60)): `selection and not filter` becomes `selection and filter`, and a rule with nothing to convert matches every process start. Edit converted rules by hand before loading them.
+> **Warning:** Only the Falco converter parses Sigma conditions. LogQL and LogsQL alerts use simple pattern matching and can lose exclusions and grouping. Review them before use.
 
 ## What is Sigma?
 
@@ -34,7 +34,7 @@ pip install pyyaml
 
 For directory input the converter writes `converted_falco_rules.yaml`, `converted_logql_alerts.yaml` and `converted_logsql_alerts.yaml` into that directory, depending on `-o` (`falco`, `logql`, `logsql`, `both` = Falco and LogQL, `all` = default).
 
-Delete old `converted_*.yaml` files before converting the directory again: they are read as Sigma rules, and a leftover LogQL or LogsQL file becomes a Falco rule that matches every process start.
+Directory conversion skips `converted_*.yaml` files. If a rule fails, the command reports the file and exits with a nonzero status. Check the errors before using the output. It can contain only the successful conversions, or remain unchanged if every rule failed.
 
 SIB doesn't copy the LogQL or LogsQL files anywhere and sets up no alert delivery for them (no Alertmanager, no vmalert).
 
@@ -48,7 +48,7 @@ SIB doesn't copy the LogQL or LogsQL files anywhere and sets up no alert deliver
 | `reverse_shell.yml` | Detects reverse shell patterns | T1059 |
 | `container_escape.yml` | Detects Docker and containerd socket access | T1611 |
 
-Several of these need editing after conversion; see [the full guide](../docs/sigma-rules.md#included-sample-rules).
+See the [sample rule notes](../docs/sigma-rules.md#included-sample-rules) for event and path matching limitations.
 
 ## Using Sigma Rules from SigmaHQ
 
@@ -67,12 +67,7 @@ git clone https://github.com/SigmaHQ/sigma.git /tmp/sigma
 
 ## Limitations
 
-- **Conditions**: `condition` is not parsed. If it contains `1 of` or `any of`, every clause is joined with `or`, otherwise with `and`. `or` is ignored and `not filter` becomes a positive match.
-- **Modifiers**: only `contains`, `endswith` and `startswith` work. `all` is ignored (values are joined with `or`); `re` is never treated as a regular expression and others become `contains`.
-- **Dropped input**: single numeric values and keyword lists are dropped. A rule left with no conditions matches every process start.
-- **Log source**: every Falco rule starts with `spawned_process`, so file and network rules need editing.
-- **Field mapping**: unknown field names are only lowercased and usually don't exist in Falco.
-- **Aggregations and correlation**: not supported.
+Falco conversion supports named selections, `and`, `or`, `not`, parentheses and `1 of`, `any of` or `all of` with a prefix wildcard or `them`. Unsupported expressions, fields and log sources produce errors. See the [supported features](../docs/sigma-rules.md#what-the-converter-handles).
 
 ## Adding to Falco
 
