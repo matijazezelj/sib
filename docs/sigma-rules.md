@@ -21,7 +21,7 @@ Convert simple Sigma rules to Falco rules, LogQL or LogsQL.
 
 It handles only a small part of the Sigma format, and its output can be wrong without any error. Read [What the converter handles](#what-the-converter-handles) and check every converted rule before you load it.
 
-> **Warning:** the converter doesn't parse the Sigma `condition` yet ([#60](https://github.com/matijazezelj/sib/issues/60)). The most common shape, `selection and not filter`, becomes `selection and filter`: the exclusion turns into a requirement, so the rule fires on the wrong events, or on none. A rule with nothing it can convert matches every process start. Several of the bundled samples are affected. Treat converted rules as a starting point to edit by hand, not as rules to load as they are.
+> **Warning:** Only the Falco converter parses Sigma conditions. LogQL and LogsQL alerts use simple pattern matching and can lose exclusions and grouping. Review them before use.
 
 ---
 
@@ -49,11 +49,7 @@ make convert-sigma
 | `reverse_shell.yml` | Reverse shell patterns | Execution (T1059) |
 | `container_escape.yml` | Docker and containerd socket access | Privilege Escalation (T1611) |
 
-The converted Falco versions need editing before they detect anything useful:
-
-- `shadow_access`, `ssh_keys` and `container_escape` match on file names, but the output only looks at process starts. Replace `spawned_process` with a file-open condition.
-- `reverse_shell` comes out with its four groups joined by `and`, so it never matches. Change those joins to `or`.
-- `crypto_mining` matches the program name as typed, so `/usr/bin/xmrig` matches and a bare `xmrig` does not.
+The reverse shell rule matches any of its four command groups. The file access rules cover regular file reads and Unix socket connections. The SSH rule detects opening files for writing, which can miss changes made by renaming a file. The mining rule checks the program name as typed, so `/usr/bin/xmrig` matches while a bare `xmrig` does not.
 
 ---
 
@@ -118,7 +114,7 @@ tags:
 
 The files are written into the input directory.
 
-> **Delete old `converted_*.yaml` files before converting a directory again.** The converter reads them as Sigma rules. A leftover LogQL or LogsQL file becomes a Falco rule named `Unknown Rule` that matches every process start.
+Directory conversion skips `converted_*.yaml` files. If a rule fails, the command reports the file and exits with a nonzero status. Check the errors before using the output. It can contain only the successful conversions, or remain unchanged if every rule failed.
 
 A converted Falco rule looks like this (list shortened):
 
@@ -162,20 +158,20 @@ SIB doesn't copy these files anywhere and sets up no alert delivery for them (no
 
 ## What the converter handles
 
+The following table applies to Falco output.
+
 | Sigma feature | Result |
 |---------------|--------|
-| Fields in a selection | Joined with `and`; a list of values is joined with `or` |
-| `contains`, `startswith`, `endswith` | Supported |
-| `contains\|all` | Values are joined with `or`, not `and` |
-| `re` and other modifiers | Not converted correctly: `re` is never treated as a regular expression, others become `contains` |
-| `*` wildcards | Handled for single values, not inside lists |
-| Numbers as single values, keyword lists | Dropped. A rule left with no conditions matches every process start |
-| `condition` | Not parsed ([#60](https://github.com/matijazezelj/sib/issues/60)). If it contains `1 of` or `any of`, every clause is joined with `or`, otherwise with `and`. `or` and `not` are ignored, so a `not filter` becomes a requirement |
-| Its own output | `converted_*.yaml` files in the input directory are read back as Sigma input on the next run; delete them before converting again |
-| Aggregations, correlation | Not supported |
-| `logsource` category | Ignored for Falco: every rule starts with `spawned_process`, so only process rules work as written |
+| Selection mappings | Fields use `and`. Alternative mappings and lists of values use `or` |
+| Modifiers | Equality, `contains`, `startswith` and `endswith` support a trailing `\|all` to require every value |
+| Wildcards in equality comparisons | Leading and trailing `*` on nonempty strings, including list items |
+| `condition` | Parentheses and named selections with `not`, `and`, `or` in descending precedence |
+| Selection groups | `1 of`, `any of` and `all of` with a prefix such as `selection_*`, or `them` for all selections |
+| Linux log sources | `process_creation` uses `spawned_process`, `file_access` covers reads and Unix socket connections, `file_change` uses `open_write`, and `network_connection` uses `outbound` |
 
-Falco field mapping: `CommandLine` → `proc.cmdline`, `Image` → `proc.exe`, `ParentImage` → `proc.pname`, `User` → `user.name`, `TargetFilename` → `fd.name`, `SourceIp` → `fd.cip`, `DestinationIp` → `fd.sip`, `DestinationPort` → `fd.sport`, `ProcessName` → `proc.name`, `CurrentDirectory` → `proc.cwd`. Other field names are only lowercased, which usually gives a field Falco doesn't have.
+Unsupported conditions, empty selections, keyword lists, regular expressions, aggregations and unknown log sources fail conversion.
+
+Falco field mapping: `CommandLine` → `proc.cmdline`, `Image` → `proc.exe`, `ParentImage` → `proc.pname`, `User` → `user.name`, `TargetFilename` → `fd.name`, `SourceIp` → `fd.cip`, `DestinationIp` → `fd.sip`, `DestinationPort` → `fd.sport`, `ProcessName` → `proc.name`, `CurrentDirectory` → `proc.cwd`. Other field names fail conversion.
 
 ---
 
@@ -207,13 +203,15 @@ python3 -c "import yaml; yaml.safe_load(open('sigma/rules/myrule.yml'))"
 
 ### False Positives
 
-The converter turns `not filter` into a positive match, so don't add filters in the Sigma rule. Add the exclusion to the converted Falco condition:
+Use a named filter in the Sigma detection to exclude a user from the Falco rule.
 
 ```yaml
-  condition: >
-    spawned_process and
-    proc.cmdline contains "wget"
-    and not user.name = "backup_user"
+detection:
+    selection:
+        CommandLine|contains: wget
+    filter:
+        User: backup_user
+    condition: selection and not filter
 ```
 
 ---
