@@ -195,7 +195,7 @@ The `/api/analyze` JSON response includes an `aib_context` field with what AIB r
 
 ## Caching
 
-AIB responses are cached in memory for `cache_ttl` seconds (default: 300) within one analyzer instance. A CLI run reuses them across its alerts. The API creates a new analyzer for each request, so it asks AIB again every time.
+Each API process shares one AIB client across requests. It reuses cached lookups for `aib.cache_ttl` seconds (300 by default). A CLI run shares its own cache across the alerts it processes.
 
 The analysis page cache (24 hours by default) stores `aib_context` with the result, so a cached page shows the asset state from the time of the analysis. See [Cache Deduplication](ai-analysis.md#cache-deduplication).
 

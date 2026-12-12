@@ -180,8 +180,10 @@ curl -X POST http://localhost:5000/api/analyze \
 Results from `GET /analyze` (the Grafana link) are cached to avoid repeated LLM calls for the same event. The JSON API and CLI are not cached. The cache is stored in `/app/cache` (persisted via Docker volume).
 
 - Cache entries expire after `ANALYSIS_CACHE_TTL` seconds (default: 24 hours)
-- Cache keys are normalized: timestamps, numeric IDs, IPs, and container IDs are stripped so similar events share a cache key
-- A `dedup_count` field tracks how many times the same alert was requested
+- Cache keys include the rule, host, priority, normalized alert text, obfuscation level and value mapping. Alerts that differ only by a timestamp or process ID can share an entry. Changing the host, IP address or port triggers a new analysis.
+- History shows unexpired entries. Viewing a result leaves `dedup_count` and `last_seen` unchanged. Only a matching `GET /analyze` request records another occurrence.
+- After upgrading, old entries remain in history until they expire. New requests use the updated key format.
+- The API skips caching failed analyses. Retry the request after fixing the cause.
 
 ## AIB Integration (Asset Context)
 

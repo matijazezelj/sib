@@ -12,6 +12,7 @@ import logging
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime
 from functools import wraps
 from pathlib import Path
@@ -25,6 +26,7 @@ from markupsafe import escape
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from analyzer import AlertAnalyzer, load_config, read_secret
+from obfuscator import obfuscate_alert
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -519,53 +521,123 @@ def normalize_output(output: str) -> str:
     normalized = re.sub(r'\b\d{10,13}(\.\d+)?\b', '[TIMESTAMP]', normalized)
     # Common date formats
     normalized = re.sub(r'\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', '[TIME]', normalized)
-    # Normalize numeric IDs (user_uid=0, user_loginuid=1000, pid=12345, etc.)
-    normalized = re.sub(r'(user_uid|user_loginuid|pid|ppid|gid|tid|res)=\d+', r'\1=[ID]', normalized)
-    # Normalize container IDs (64-char hex or short hex)
-    normalized = re.sub(r'(container_id)=[a-f0-9]{8,64}', r'\1=[CID]', normalized)
-    # Normalize IP addresses
-    normalized = re.sub(r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(:\d+)?', '[IP]', normalized)
+    # Normalize per-event numeric IDs (pid=12345, etc.). Identity fields --
+    # user_uid, user_loginuid, container_id, IP addresses and ports -- are
+    # kept: they say which user, workload or peer this is, and with
+    # obfuscation at "minimal" nothing else in the key would tell them apart.
+    normalized = re.sub(r'\b(pid|ppid|gid|tid|res)=\d+', r'\1=[ID]', normalized)
     return normalized
 
 
-def get_cache_key(output: str, rule: str) -> str:
-    """Generate a cache key from alert output and rule."""
-    normalized = normalize_output(output)
-    content = f"{normalized}:{rule}"
-    return hashlib.sha256(content.encode()).hexdigest()[:16]
+# Bump when the key's inputs change, so entries keyed the old way are never
+# served for a request keyed the new way.
+CACHE_KEY_VERSION = 2
+
+# Keys this module writes ("v2-" + 32 hex) and older ones (16 hex). Anything
+# else in a URL is refused before it gets near the filesystem.
+_CACHE_KEY_RE = re.compile(r'^(?:v\d+-)?[a-f0-9]{16,64}$')
 
 
-def get_cached_analysis(cache_key: str) -> dict | None:
-    """Retrieve cached analysis if it exists and hasn't expired.
-    
-    Returns None if cache entry is missing or older than CACHE_TTL.
-    Increments the dedup hit counter on cache hits.
+def _obfuscation_level() -> str:
+    return config.get('analysis', {}).get('obfuscation_level', 'standard')
+
+
+def get_cache_key(output: str, rule: str, priority: str = 'Unknown',
+                  hostname: str = 'Unknown') -> str:
+    """Generate a cache key for one alert.
+
+    Alerts that differ only in timestamps, PIDs and the like share a key
+    (dedup). Everything a cached page shows that comes from the alert itself
+    must match, though: rule, priority, host, and every value the obfuscator
+    gives a token to (IPs, users, container IDs, host names...), since the
+    page shows that mapping. Hashing the alert's own obfuscation mapping
+    puts those values in the key whatever the normalizer strips.
     """
-    cache_file = CACHE_DIR / f"{cache_key}.json"
-    if cache_file.exists():
-        try:
-            with open(cache_file) as f:
-                data = json.load(f)
-            # Check TTL
-            cached_time = data.get('timestamp', '')
-            if cached_time:
-                try:
-                    cached_dt = datetime.fromisoformat(cached_time)
-                    age = (datetime.now() - cached_dt).total_seconds()
-                    if age > CACHE_TTL:
-                        logger.info(f"Cache expired for {cache_key} (age={age:.0f}s, ttl={CACHE_TTL}s)")
-                        return None
-                except (ValueError, TypeError):
-                    pass
-            # Increment hit counter
-            data['dedup_count'] = data.get('dedup_count', 1) + 1
-            data['last_seen'] = datetime.now().isoformat()
-            with open(cache_file, 'w') as f:
-                json.dump(data, f, indent=2, default=str)
-            return data
-        except Exception as e:
-            logger.warning(f"Failed to read cache: {e}")
-    return None
+    alert = {
+        'output': output,
+        '_labels': {'rule': rule, 'priority': priority, 'hostname': hostname},
+    }
+    level = _obfuscation_level()
+    _, mapping = obfuscate_alert(alert, level)
+    content = json.dumps(
+        [CACHE_KEY_VERSION, level, rule, priority, hostname,
+         normalize_output(output), mapping],
+        sort_keys=True, separators=(',', ':'), default=str,
+    )
+    return f"v{CACHE_KEY_VERSION}-" + hashlib.sha256(content.encode()).hexdigest()[:32]
+
+
+def _is_expired(data: dict) -> bool:
+    """True if the entry is older than CACHE_TTL.
+
+    An entry without a readable timestamp counts as expired: it could
+    otherwise never age out.
+    """
+    try:
+        cached_dt = datetime.fromisoformat(data.get('timestamp') or '')
+        now = datetime.now(cached_dt.tzinfo) if cached_dt.tzinfo else datetime.now()
+        return (now - cached_dt).total_seconds() > CACHE_TTL
+    except (ValueError, TypeError):
+        return True
+
+
+def _read_cache_file(cache_file: Path) -> dict | None:
+    """A fresh, readable cache entry, or None. Never writes."""
+    try:
+        with open(cache_file) as f:
+            data = json.load(f)
+    except (OSError, ValueError) as e:
+        logger.debug("Skipping unreadable cache file %s: %s", cache_file.name, e)
+        return None
+    if not isinstance(data, dict) or _is_expired(data):
+        return None
+    return data
+
+
+def _write_cache_file(cache_file: Path, data: dict) -> None:
+    """Write via a temp file, so a reader never sees half an entry."""
+    # A unique name per call: threads of one process share a PID.
+    fd, tmp_name = tempfile.mkstemp(dir=cache_file.parent,
+                                    prefix=f".{cache_file.stem}.", suffix=".tmp")
+    tmp = Path(tmp_name)
+    try:
+        with os.fdopen(fd, 'w') as f:
+            json.dump(data, f, indent=2, default=str)
+        os.replace(tmp, cache_file)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def read_cached_analysis(cache_key: str) -> dict | None:
+    """A fresh cache entry by key, read-only (for history views)."""
+    if not _CACHE_KEY_RE.match(cache_key or ''):
+        return None
+    return _read_cache_file(CACHE_DIR / f"{cache_key}.json")
+
+
+def get_cached_analysis(cache_key: str, rule: str | None = None,
+                        priority: str | None = None,
+                        hostname: str | None = None) -> dict | None:
+    """Retrieve a fresh cache entry for a new occurrence of an alert.
+
+    Returns None if the entry is missing, expired, or was stored for a
+    different rule, priority or host. Increments the dedup hit counter on
+    a hit; history views use read_cached_analysis instead.
+    """
+    data = read_cached_analysis(cache_key)
+    if data is None:
+        return None
+    for field, want in (('rule', rule), ('priority', priority), ('hostname', hostname)):
+        if want is not None and data.get(field) != want:
+            logger.info("Cache entry %s is for another %s; not serving it", cache_key, field)
+            return None
+    data['dedup_count'] = data.get('dedup_count', 1) + 1
+    data['last_seen'] = datetime.now().isoformat()
+    try:
+        _write_cache_file(CACHE_DIR / f"{cache_key}.json", data)
+    except OSError as e:
+        logger.warning(f"Failed to update cache hit counter: {e}")
+    return data
 
 
 # One AIB bridge for the whole process: it keeps a TTL cache of AIB lookups,
@@ -604,33 +676,47 @@ def save_to_cache(cache_key: str, result: dict, original_output: str, rule: str,
         'last_seen': datetime.now().isoformat(),
     }
     try:
-        with open(cache_file, 'w') as f:
-            json.dump(cache_data, f, indent=2, default=str)
+        _write_cache_file(cache_file, cache_data)
         logger.info(f"Cached analysis: {cache_key}")
     except Exception as e:
         logger.warning(f"Failed to save cache: {e}")
 
 
-def list_cached_analyses(limit: int = 50) -> list:
-    """List all cached analyses, most recent first."""
-    cache_files = sorted(CACHE_DIR.glob("*.json"), key=lambda f: f.stat().st_mtime, reverse=True)
-    results = []
-    for cache_file in cache_files[:limit]:
+def list_cached_analyses(limit: int | None = 50) -> list:
+    """List fresh cached analyses, most recent first. Read-only.
+
+    Expired and unreadable entries are dropped before the limit is applied,
+    so the list holds exactly what the detail view would serve.
+    """
+    def mtime(f: Path) -> float:
         try:
-            with open(cache_file) as f:
-                data = json.load(f)
-                results.append({
-                    'cache_key': data.get('cache_key', cache_file.stem),
-                    'timestamp': data.get('timestamp'),
-                    'rule': data.get('rule'),
-                    'priority': data.get('priority'),
-                    'hostname': data.get('hostname'),
-                    'severity': data.get('analysis', {}).get('risk', {}).get('severity', 'unknown'),
-                    'dedup_count': data.get('dedup_count', 1),
-                    'last_seen': data.get('last_seen'),
-                })
-        except Exception as e:
-            logger.debug("Skipping unreadable cache file %s: %s", cache_file.name, e)
+            return f.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    cache_files = sorted(CACHE_DIR.glob("*.json"), key=mtime, reverse=True)
+    results = []
+    for cache_file in cache_files:
+        if limit is not None and len(results) >= limit:
+            break
+        # The link uses the file name, which is what the detail view reads.
+        if not _CACHE_KEY_RE.match(cache_file.stem):
+            continue
+        data = _read_cache_file(cache_file)
+        if data is None:
+            continue
+        analysis = data.get('analysis') if isinstance(data.get('analysis'), dict) else {}
+        risk = analysis.get('risk') if isinstance(analysis.get('risk'), dict) else {}
+        results.append({
+            'cache_key': cache_file.stem,
+            'timestamp': data.get('timestamp'),
+            'rule': data.get('rule'),
+            'priority': data.get('priority'),
+            'hostname': data.get('hostname'),
+            'severity': risk.get('severity', 'unknown'),
+            'dedup_count': data.get('dedup_count', 1),
+            'last_seen': data.get('last_seen'),
+        })
     return results
 
 
@@ -802,8 +888,8 @@ def analyze_page():
             )
         
         # Check cache first
-        cache_key = get_cache_key(output, rule)
-        cached_result = get_cached_analysis(cache_key)
+        cache_key = get_cache_key(output, rule, priority, hostname)
+        cached_result = get_cached_analysis(cache_key, rule, priority, hostname)
         
         if cached_result:
             # Return cached analysis
@@ -944,8 +1030,8 @@ def history_page():
 @app.route('/history/<cache_key>', methods=['GET'])
 @require_token
 def history_detail(cache_key: str):
-    """View a cached analysis."""
-    cached = get_cached_analysis(cache_key)
+    """View a cached analysis (read-only: viewing is not a new occurrence)."""
+    cached = read_cached_analysis(cache_key)
     if not cached:
         return "Analysis not found", 404
     
@@ -973,6 +1059,7 @@ def history_detail(cache_key: str):
 def api_history():
     """API endpoint to list cached analyses."""
     limit = request.args.get('limit', 50, type=int)
+    limit = max(1, min(limit if limit is not None else 50, 1000))
     return jsonify(list_cached_analyses(limit=limit))
 
 
@@ -980,7 +1067,7 @@ def api_history():
 @require_token
 def index():
     """Home page with API documentation."""
-    cached_count = len(list(CACHE_DIR.glob("*.json")))
+    cached_count = len(list_cached_analyses(limit=None))
     tq = token_qs()
     auth_note = (
         "<p>🔐 All endpoints except <code>/health</code> require a token, passed as "
