@@ -48,30 +48,6 @@ echo -e "${CYAN}║${NC}            🔍 SIB Threat Intel Feed Updater          
 echo -e "${CYAN}╚══════════════════════════════════════════════════════════════╝${NC}"
 echo ""
 
-# A failed download keeps the previous copy of that feed (if any).
-download_feed() {
-    local name=$1 url=$2
-    local output="$INTEL_DIR/${name}.txt"
-    echo -ne "  Downloading ${YELLOW}$name${NC}... "
-    if curl -sfL --max-time 60 "$url" -o "$output.tmp" 2>/dev/null; then
-        mv "$output.tmp" "$output"
-        echo -e "${GREEN}✓${NC} ($(wc -l < "$output" | tr -d ' ') lines)"
-    else
-        rm -f "$output.tmp"
-        echo -e "${YELLOW}⚠${NC} Failed$([ -f "$output" ] && echo ", keeping the previous copy")"
-    fi
-}
-
-if [ "${THREATINTEL_OFFLINE:-0}" != 1 ]; then
-    echo -e "${CYAN}Downloading threat intel feeds...${NC}"
-    echo ""
-    for f in "${FEEDS[@]}"; do
-        IFS='|' read -r name url _ <<< "$f"
-        download_feed "$name" "$url"
-    done
-    echo ""
-fi
-
 # Public IPv4 addresses (kind=ip) or ranges (kind=net) from feed files, in
 # order, one per line. Each line's first word counts, after comments (# or ;)
 # are cut; anything that isn't exactly an address or a range is dropped, as are
@@ -103,6 +79,67 @@ extract() {
             print v
         }' "$@"
 }
+
+# Checks a downloaded feed. Prints "ok <entries>" for a usable one, or
+# "bad <reason>". A server can answer 200 with an error or login page, an empty
+# body or a JSON error, so a feed must give extract at least one address or
+# range (other lines, such as IPv6 ones, are allowed). Only entries extract
+# keeps count, so a list of malformed, private or reserved addresses is
+# rejected too. A feed of nothing but # or ; comments is a valid empty feed
+# (Feodo's when no C2 server is listed) and does replace the old copy. A
+# zero-byte or blank body can't be told from a broken download, so it never
+# does.
+check_feed() {
+    local file=$1 entries
+    if grep -q '^[[:space:]]*<' "$file"; then
+        echo "bad an HTML or XML page"; return 0
+    fi
+    entries=$(( $(extract ip "$file" | wc -l) + $(extract net "$file" | wc -l) ))
+    if [ "$entries" -gt 0 ]; then
+        echo "ok $entries"
+    elif sed 's/\r$//; s/[#;].*//' "$file" | grep -q '[^[:space:]]'; then
+        echo "bad no usable addresses or ranges"
+    elif grep -q '[#;]' "$file"; then
+        echo "ok 0"
+    else
+        echo "bad an empty response"
+    fi
+}
+
+# A failed or unusable download keeps the previous copy of that feed (if any).
+download_feed() {
+    local name=$1 url=$2 result=""
+    local output="$INTEL_DIR/${name}.txt"
+    echo -ne "  Downloading ${YELLOW}$name${NC}... "
+    rm -f "$output.tmp"
+    if curl -sfL --max-time 60 "$url" -o "$output.tmp" 2>/dev/null; then
+        # curl writes no file at all for an empty body
+        if [ -f "$output.tmp" ]; then result=$(check_feed "$output.tmp"); else result="bad an empty response"; fi
+    else
+        result="bad download failed"
+    fi
+    if [ "${result%% *}" = ok ]; then
+        mv "$output.tmp" "$output"
+        if [ "${result#ok }" = 0 ]; then
+            echo -e "${GREEN}✓${NC} (no entries: the feed is empty)"
+        else
+            echo -e "${GREEN}✓${NC} (${result#ok } entries)"
+        fi
+    else
+        rm -f "$output.tmp"
+        echo -e "${YELLOW}⚠${NC} Failed: ${result#bad }$([ -f "$output" ] && echo ", keeping the previous copy")"
+    fi
+}
+
+if [ "${THREATINTEL_OFFLINE:-0}" != 1 ]; then
+    echo -e "${CYAN}Downloading threat intel feeds...${NC}"
+    echo ""
+    for f in "${FEEDS[@]}"; do
+        IFS='|' read -r name url _ <<< "$f"
+        download_feed "$name" "$url"
+    done
+    echo ""
+fi
 
 feed_files() { # feed files of the given kind ("all" or c2), in FEEDS order
     local want=$1 f name kind
