@@ -94,9 +94,7 @@ The AI Analysis feature:
    ```
 
 2. **Keep images updated**
-   ```bash
-   make update
-   ```
+   Run `make update` to pull the configured images and recreate changed core containers. Follow the [upgrade guide](docs/upgrade.md) for new version pins, generated configs and optional services.
 
 3. **Review Falco rules**
    ```bash

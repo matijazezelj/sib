@@ -31,9 +31,9 @@ See [Installation](installation.md) for the full walkthrough.
 
 | Command | What it does |
 |---------|--------------|
-| `make start` / `make stop` / `make restart` | Start, stop or restart all stacks. |
+| `make start` / `make stop` / `make restart` | Start, stop or restart detection, alerting, the selected storage stack and Grafana. Manage analysis separately. |
 | `make uninstall` | Remove all stacks and their volumes (asks for confirmation). |
-| `make update` | Pull the latest images and restart all stacks. Read the [Upgrade Guide](upgrade.md) first. |
+| `make update` | Pull the configured images and recreate changed core containers. For config changes or an analysis rebuild, follow the [Upgrade Guide](upgrade.md). |
 
 Each part also has its own targets, named `<action>-<part>`:
 
@@ -81,7 +81,7 @@ For example `make restart-alerting` or `make shell-falco`.
 | `make check-ports` | Check that the required ports are free. |
 | `make clean` | Remove unused Docker resources. |
 | `make backup` | Back up to `backups/sib_backup_<timestamp>/`: storage and Grafana volumes, dashboards, datasource config, `.env`, `custom_rules.yaml` and the alerting config. |
-| `make restore BACKUP=backups/sib_backup_<timestamp>` | Restore from a backup. Without `BACKUP=` it lists the available backups. |
+| `make restore BACKUP=backups/sib_backup_<timestamp>` | Restore from a backup. Without `BACKUP=` it lists backup directories without a partial-backup marker. [Verify archives and check for errors](security-hardening.md#7-backups) before restarting services. |
 
 ## Threat intel and Sigma
 
