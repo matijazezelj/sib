@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Backup and restore now report volume failures. Restore checks and stages all three archives before stopping services or replacing data (#92).
+- `make update` recreates changed core containers after pulling images (#93).
+
 ---
 
 ## [0.10.3] - 2026-12-06

@@ -47,7 +47,7 @@ help: ## Show this help message
 	@grep -E '^(update-threatintel|convert-sigma):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(CYAN)Utilities:$(RESET)"
-	@grep -E '^(open|info|ps|clean|check-ports|validate|backup|restore):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
+	@grep -E '^(open|info|ps|clean|check-ports|validate|update|backup|restore):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(CYAN)Remote Collectors:$(RESET)"
 	@grep -E '^(enable-remote|deploy-collector):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
@@ -808,154 +808,24 @@ clean: ## Remove unused Docker resources
 
 # ==================== Backup & Restore ====================
 
-BACKUP_DIR := $(CURDIR)/backups
-
-backup: ## Backup storage volumes and Grafana dashboards
-	@echo ""
-	@echo "$(BOLD)💾 SIB Backup$(RESET)"
-	@echo ""
-	@mkdir -p "$(BACKUP_DIR)"
-	@TIMESTAMP=$$(date +%Y%m%d_%H%M%S); \
-	BACKUP_PATH="$(BACKUP_DIR)/sib_backup_$$TIMESTAMP"; \
-	mkdir -p "$$BACKUP_PATH"; \
-	set -a; . ./.env 2>/dev/null || true; set +a; \
-	STACK=$${STACK:-vm}; \
-	echo "$(CYAN)Stack: $$STACK$(RESET)"; \
-	echo ""; \
-	echo "$(CYAN)Backing up Grafana dashboards...$(RESET)"; \
-	cp -r grafana/provisioning/dashboards "$$BACKUP_PATH/dashboards" 2>/dev/null && \
-		echo "  $(GREEN)✓$(RESET) Dashboards saved" || echo "  $(YELLOW)!$(RESET) No dashboards found"; \
-	if [ -f grafana/provisioning/datasources/datasources.yml ]; then \
-		cp grafana/provisioning/datasources/datasources.yml "$$BACKUP_PATH/datasources.yml"; \
-		echo "  $(GREEN)✓$(RESET) Datasource config saved"; \
-	fi; \
-	echo ""; \
-	echo "$(CYAN)Backing up storage volumes...$(RESET)"; \
-	if [ "$$STACK" = "vm" ]; then \
-		docker run --rm -v storage_victorialogs-data:/data -v "$$BACKUP_PATH":/backup alpine \
-			tar czf /backup/victorialogs-data.tar.gz -C /data . 2>/dev/null && \
-			echo "  $(GREEN)✓$(RESET) VictoriaLogs data backed up" || echo "  $(YELLOW)!$(RESET) VictoriaLogs volume not found"; \
-		docker run --rm -v storage_victoriametrics-data:/data -v "$$BACKUP_PATH":/backup alpine \
-			tar czf /backup/victoriametrics-data.tar.gz -C /data . 2>/dev/null && \
-			echo "  $(GREEN)✓$(RESET) VictoriaMetrics data backed up" || echo "  $(YELLOW)!$(RESET) VictoriaMetrics volume not found"; \
-	else \
-		docker run --rm -v storage_loki-data:/data -v "$$BACKUP_PATH":/backup alpine \
-			tar czf /backup/loki-data.tar.gz -C /data . 2>/dev/null && \
-			echo "  $(GREEN)✓$(RESET) Loki data backed up" || echo "  $(YELLOW)!$(RESET) Loki volume not found"; \
-		docker run --rm -v storage_prometheus-data:/data -v "$$BACKUP_PATH":/backup alpine \
-			tar czf /backup/prometheus-data.tar.gz -C /data . 2>/dev/null && \
-			echo "  $(GREEN)✓$(RESET) Prometheus data backed up" || echo "  $(YELLOW)!$(RESET) Prometheus volume not found"; \
-	fi; \
-	docker run --rm -v grafana_grafana-data:/data -v "$$BACKUP_PATH":/backup alpine \
-		tar czf /backup/grafana-data.tar.gz -C /data . 2>/dev/null && \
-		echo "  $(GREEN)✓$(RESET) Grafana data backed up" || echo "  $(YELLOW)!$(RESET) Grafana volume not found"; \
-	echo ""; \
-	echo "$(CYAN)Backing up configuration...$(RESET)"; \
-	cp .env "$$BACKUP_PATH/dot-env" 2>/dev/null && echo "  $(GREEN)✓$(RESET) .env saved" || true; \
-	cp detection/config/rules/custom_rules.yaml "$$BACKUP_PATH/custom_rules.yaml" 2>/dev/null && \
-		echo "  $(GREEN)✓$(RESET) Custom Falco rules saved" || true; \
-	cp alerting/config/config.yaml "$$BACKUP_PATH/alerting-config.yaml" 2>/dev/null && \
-		echo "  $(GREEN)✓$(RESET) Alerting config saved" || true; \
-	echo ""; \
-	SIZE=$$(du -sh "$$BACKUP_PATH" | cut -f1); \
-	echo "$(GREEN)✓ Backup complete: $$BACKUP_PATH ($$SIZE)$(RESET)"
+backup: ## Back up storage, Grafana and configuration
+	@bash scripts/backup-restore.sh backup
 
 restore: ## Restore SIB data from backup (BACKUP=path/to/backup)
-	@if [ -z "$(BACKUP)" ]; then \
-		echo "$(RED)✗ Please specify BACKUP=path/to/backup$(RESET)"; \
-		echo ""; \
-		echo "$(CYAN)Available backups:$(RESET)"; \
-		ls -1d $(BACKUP_DIR)/sib_backup_* 2>/dev/null | while read b; do \
-			SIZE=$$(du -sh "$$b" | cut -f1); \
-			echo "  $$(basename $$b) ($$SIZE)"; \
-		done || echo "  No backups found in $(BACKUP_DIR)/"; \
-		echo ""; \
-		echo "$(CYAN)Usage:$(RESET) make restore BACKUP=backups/sib_backup_20250101_120000"; \
-		exit 1; \
-	fi
-	@if [ ! -d "$(BACKUP)" ]; then \
-		echo "$(RED)✗ Backup directory not found: $(BACKUP)$(RESET)"; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "$(BOLD)♻️  SIB Restore$(RESET)"
-	@echo "$(YELLOW)⚠️  This will overwrite current data with the backup.$(RESET)"
-	@echo "$(YELLOW)   Services will be stopped during restore.$(RESET)"
-	@read -p "Continue? [y/N] " confirm && [ "$$confirm" = "y" ] || exit 1
-	@echo ""
-	@echo "$(CYAN)Stopping services...$(RESET)"
-	@$(MAKE) --no-print-directory stop 2>/dev/null || true
-	@echo ""
-	@set -a; . ./.env 2>/dev/null || true; set +a; \
-	STACK=$${STACK:-vm}; \
-	echo "$(CYAN)Restoring storage volumes...$(RESET)"; \
-	if [ "$$STACK" = "vm" ]; then \
-		if [ -f "$(BACKUP)/victorialogs-data.tar.gz" ]; then \
-			docker volume create storage_victorialogs-data 2>/dev/null || true; \
-			docker run --rm -v storage_victorialogs-data:/data -v "$$(cd $(BACKUP) && pwd)":/backup alpine \
-				sh -c "rm -rf /data/* && tar xzf /backup/victorialogs-data.tar.gz -C /data" && \
-				echo "  $(GREEN)✓$(RESET) VictoriaLogs data restored" || echo "  $(RED)✗$(RESET) VictoriaLogs restore failed"; \
-		fi; \
-		if [ -f "$(BACKUP)/victoriametrics-data.tar.gz" ]; then \
-			docker volume create storage_victoriametrics-data 2>/dev/null || true; \
-			docker run --rm -v storage_victoriametrics-data:/data -v "$$(cd $(BACKUP) && pwd)":/backup alpine \
-				sh -c "rm -rf /data/* && tar xzf /backup/victoriametrics-data.tar.gz -C /data" && \
-				echo "  $(GREEN)✓$(RESET) VictoriaMetrics data restored" || echo "  $(RED)✗$(RESET) VictoriaMetrics restore failed"; \
-		fi; \
-	else \
-		if [ -f "$(BACKUP)/loki-data.tar.gz" ]; then \
-			docker volume create storage_loki-data 2>/dev/null || true; \
-			docker run --rm -v storage_loki-data:/data -v "$$(cd $(BACKUP) && pwd)":/backup alpine \
-				sh -c "rm -rf /data/* && tar xzf /backup/loki-data.tar.gz -C /data" && \
-				echo "  $(GREEN)✓$(RESET) Loki data restored" || echo "  $(RED)✗$(RESET) Loki restore failed"; \
-		fi; \
-		if [ -f "$(BACKUP)/prometheus-data.tar.gz" ]; then \
-			docker volume create storage_prometheus-data 2>/dev/null || true; \
-			docker run --rm -v storage_prometheus-data:/data -v "$$(cd $(BACKUP) && pwd)":/backup alpine \
-				sh -c "rm -rf /data/* && tar xzf /backup/prometheus-data.tar.gz -C /data" && \
-				echo "  $(GREEN)✓$(RESET) Prometheus data restored" || echo "  $(RED)✗$(RESET) Prometheus restore failed"; \
-		fi; \
-	fi; \
-	if [ -f "$(BACKUP)/grafana-data.tar.gz" ]; then \
-		docker volume create grafana_grafana-data 2>/dev/null || true; \
-		docker run --rm -v grafana_grafana-data:/data -v "$$(cd $(BACKUP) && pwd)":/backup alpine \
-			sh -c "rm -rf /data/* && tar xzf /backup/grafana-data.tar.gz -C /data" && \
-			echo "  $(GREEN)✓$(RESET) Grafana data restored" || echo "  $(RED)✗$(RESET) Grafana restore failed"; \
-	fi
-	@echo ""
-	@echo "$(CYAN)Restoring configuration...$(RESET)"
-	@if [ -d "$(BACKUP)/dashboards" ]; then \
-		cp -r "$(BACKUP)/dashboards" grafana/provisioning/ && echo "  $(GREEN)✓$(RESET) Dashboards restored"; \
-	fi
-	@if [ -f "$(BACKUP)/custom_rules.yaml" ]; then \
-		cp "$(BACKUP)/custom_rules.yaml" detection/config/rules/custom_rules.yaml && echo "  $(GREEN)✓$(RESET) Custom Falco rules restored"; \
-	fi
-	@if [ -f "$(BACKUP)/alerting-config.yaml" ]; then \
-		cp "$(BACKUP)/alerting-config.yaml" alerting/config/config.yaml && echo "  $(GREEN)✓$(RESET) Alerting config restored"; \
-	fi
-	@echo ""
-	@echo "$(GREEN)✓ Restore complete$(RESET)"
-	@echo "$(CYAN)Run 'make start' to start services with restored data.$(RESET)"
+	@bash scripts/backup-restore.sh restore "$$BACKUP"
 
 # ==================== Update ====================
 
-update: ## Pull latest images and restart all stacks
-	@echo "$(CYAN)Pulling latest images...$(RESET)"
-	@cd detection && $(DOCKER_COMPOSE) pull
-	@cd alerting && $(DOCKER_COMPOSE) pull
-	@set -a; . ./.env 2>/dev/null || true; set +a; \
-	STACK=$${STACK:-vm}; \
-	if [ "$$STACK" = "grafana" ]; then \
-		cd storage && $(DOCKER_COMPOSE) -f compose-grafana.yaml pull; \
-	else \
-		cd storage && $(DOCKER_COMPOSE) -f compose-vm.yaml pull; \
-	fi
-	@cd grafana && $(DOCKER_COMPOSE) pull
-	@echo ""
-	@echo "$(CYAN)Restarting stacks with new images...$(RESET)"
-	@$(MAKE) --no-print-directory restart
-	@echo ""
-	@echo "$(GREEN)✓ All stacks updated$(RESET)"
+update: ## Pull configured images and recreate changed core containers
+	@set -e; . ./.env; \
+	case "$${STACK:-vm}" in vm|grafana) ;; *) echo "Invalid STACK: $$STACK" >&2; exit 1 ;; esac; \
+	for action in pull 'up -d'; do \
+		(cd storage && $(DOCKER_COMPOSE) -f "compose-$${STACK:-vm}.yaml" $$action); \
+		for component in grafana alerting detection; do \
+			(cd "$$component" && $(DOCKER_COMPOSE) $$action); \
+		done; \
+	done
+	@echo "$(GREEN)✓ Core stacks updated$(RESET)"
 
 .PHONY: help network install install-detection e2e install-alerting install-storage-grafana install-storage-vm install-grafana install-analysis refresh-alerts \
 	start start-detection start-alerting start-storage-grafana start-storage-vm start-grafana start-analysis \

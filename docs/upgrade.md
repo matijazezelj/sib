@@ -13,6 +13,8 @@ nav_order: 9
    make backup
    ```
 
+   [Verify the backup archives](security-hardening.md#7-backups) before proceeding. Check that you have all three volume archives and space for an uncompressed copy.
+
 2. Pull the latest code:
    ```bash
    git pull origin main
@@ -41,6 +43,10 @@ nav_order: 9
 ---
 
 ## Version-specific notes
+
+### Unreleased
+
+- Restore requires all three archives for your selected stack and space to stage their uncompressed contents. See [backups](security-hardening.md#7-backups).
 
 ### 0.10.3
 
@@ -257,16 +263,11 @@ If you were running the `grafana` stack (Loki + Prometheus) and want to keep
 it, set `STACK=grafana` in your `.env` before upgrading. The `vm` stack
 (VictoriaLogs + VictoriaMetrics) is now the default.
 
-To migrate from Loki to VictoriaLogs:
-```bash
-make backup                   # save existing data
-make install-storage-vm       # start new storage
-make restore BACKUP=backups/<name> # restore data (Loki → VictoriaLogs migration is manual)
-```
-
-> **Note:** Log data is not automatically migrated between storage backends.
-> Use the backup to preserve Loki data for reference, then start fresh with
-> VictoriaLogs.
+To switch from Loki to VictoriaLogs, back up and verify the existing Grafana
+stack first. Stop the old stack with `make stop` while `STACK=grafana` is
+still set. Change to `STACK=vm` and run `make install`. VictoriaLogs starts
+empty. Keep the Loki backup for reference. `make restore` cannot convert
+Loki data to VictoriaLogs.
 
 ---
 

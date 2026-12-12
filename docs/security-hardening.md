@@ -188,7 +188,10 @@ make backup                          # Backup storage volumes, configs, rules, G
 make restore BACKUP=backups/<name>   # Restore from a backup directory
 ```
 
-`make backup` saves everything to `backups/sib_backup_<timestamp>/`:
+A failed backup returns a nonzero exit status and leaves a `.incomplete` marker. Restore refuses those backups. Check that the archives contain the expected data and periodically test recovery on a separate host. Backups read running volumes, so stop writers first if you need a consistent snapshot.
+
+The directory `backups/sib_backup_<timestamp>/` should contain the following files.
+
 - Storage volumes (VictoriaLogs/Metrics or Loki/Prometheus data)
 - Grafana volume and provisioned dashboards
 - `custom_rules.yaml` and the generated alerting config
@@ -197,7 +200,9 @@ make restore BACKUP=backups/<name>   # Restore from a backup directory
 
 `certs/`, `secrets/`, `custom-outputs.yaml` and other rules files are not included.
 
-`make restore` stops services and restores volumes, dashboards, custom rules and alerting config. It doesn't restore `.env` or the datasource config. Run `make start` afterwards.
+Use the same `STACK` setting as the backup. Restore requires all three volume archives and enough free Docker storage for an extra uncompressed copy. If the backup includes Falcosidekick configuration, the restoring user must be able to assign the group in `SIDECAR_CONFIG_GID` (default `1000`). Restore prepares that file, checks each archive and extracts all three into temporary storage before stopping services. If preparation or shutdown fails, the target leaves the live volume contents alone.
+
+Restore replaces volumes one at a time, then copies the dashboards, custom rules and alerting config when present. It leaves `.env` and datasource configuration alone. Keep a separate backup of current data. A failure during replacement can leave a partial restore. Resolve any errors before running `make start`.
 
 **Docker volumes to back up:**
 ```bash
