@@ -7,7 +7,18 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+---
+
+## [0.10.4] - 2026-12-12
+
+This release improves recovery, upgrades, fleet checks and alert analysis. Read the [upgrade notes](docs/upgrade.md#0104) before restoring a backup.
+
+### Added
+- Opt-in Docker tests exercise backup and restore on disposable volumes and check local webhook delivery through Falcosidekick, storage and Grafana on both stacks.
+- HIB end-to-end tests now check the stored denial count and require every alert rule to fire for a test host, including runs without a HIB checkout.
+
 ### Fixed
+- Sigma conversion preserves Boolean conditions and uses the appropriate Falco event source. Unsupported conversions report errors, and repeat runs skip generated files (#60, #91).
 - Backup and restore now report volume failures. Restore checks and stages all three archives before stopping services or replacing data (#92).
 - `make update` recreates changed core containers after pulling images (#93).
 - Analysis history hides expired entries and leaves hit counts unchanged when viewed. Cache keys now distinguish hosts, priorities, network endpoints and obfuscation mappings (#94, #95).

@@ -204,6 +204,16 @@ Use the same `STACK` setting as the backup. Restore requires all three volume ar
 
 Restore replaces volumes one at a time, then copies the dashboards, custom rules and alerting config when present. It leaves `.env` and datasource configuration alone. Keep a separate backup of current data. A failure during replacement can leave a partial restore. Resolve any errors before running `make start`.
 
+To check the recovery scripts locally, run the following command with Docker
+and pytest installed. Docker pulls the Alpine image if needed.
+The test creates temporary volumes for both stacks,
+checks file contents and metadata after restore, and simulates service
+shutdown. It uses test data and leaves your own backups and services alone.
+
+```bash
+SIB_TEST_BACKUP_DOCKER=1 python3 -m pytest -q scripts/tests/test_backup_docker.py
+```
+
 **Docker volumes to back up:**
 ```bash
 # Grafana

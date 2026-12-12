@@ -44,8 +44,9 @@ nav_order: 9
 
 ## Version-specific notes
 
-### Unreleased
+### 0.10.4
 
+- Regenerate any Falco rules you converted with older versions of `sigma2sib`. Review the output and replace the old copies in your active rules file. See [Sigma conversion](sigma-rules.md).
 - Run `make install-analysis` if you use the analysis API. Existing history remains available until expiry. The first request for each alert uses a new cache key and can incur a model call.
 - Run `make deploy-fleet` to apply any pending image or argument changes to managed node_exporter containers. Ensure that each requested custom rule exists before deploying native Falco.
 - Restore requires all three archives for your selected stack and space to stage their uncompressed contents. See [backups](security-hardening.md#7-backups).
