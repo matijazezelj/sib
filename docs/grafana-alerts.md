@@ -31,7 +31,7 @@ filling up.
 | HIB | HIB critical security event, authentication failures, agent denials burst, sandbox unavailable, event hash key refused, session scope unavailable, running in test mode, daemon not running | from [HIB](https://github.com/matijazezelj/hib)'s event log, see [HIB Integration](hib-integration.md) | critical / warning |
 
 Disk and memory rules cover the SIB server on the VM stack and every fleet host
-that ships metrics.
+that ships metrics. For a full disk, check which filesystem and service are using space. The Grafana stack configures Loki retention in `storage/config/loki-config.yml`, even though the alert mentions `.env`. See [retention settings](security-hardening.md#6-reduce-data-retention).
 
 **Critical Falco event** is paused because Falcosidekick already sends each
 event. If Grafana is your only notification channel, set `isPaused: false` on

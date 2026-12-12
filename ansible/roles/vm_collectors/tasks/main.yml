@@ -69,6 +69,16 @@
 # Check for existing node_exporter
 # ============================================================================
 
+# Our own sib-node-exporter holds 9100 after the first deploy, so look for
+# it before probing the port: if it exists (in any state) it is ours and gets
+# reconciled (image, flags), otherwise a listener on 9100 is someone else's.
+- name: Check for the managed node_exporter container
+  community.docker.docker_container_info:
+    name: sib-node-exporter
+  register: node_exporter_container
+  when: common_effective_collectors_deployment | trim == 'docker'
+  tags: vm_collectors
+
 - name: Check if port 9100 is already in use
   ansible.builtin.wait_for:
     port: 9100
@@ -77,20 +87,33 @@
     state: started
   register: port_9100_check
   ignore_errors: true
+  when: not (node_exporter_container.exists | default(false))
+  tags: vm_collectors
+
+# managed: sib-node-exporter exists; external: no container, 9100 taken;
+# new: no container, 9100 free (deploy one, then it is managed).
+- name: Set node_exporter deployment mode
+  ansible.builtin.set_fact:
+    node_exporter_mode: >-
+      {{ 'managed' if node_exporter_container.exists | default(false) else
+         'external' if (port_9100_check is not skipped and not (port_9100_check.failed | default(true))) else
+         'new' }}
   tags: vm_collectors
 
 - name: Set node_exporter deployment flag
   ansible.builtin.set_fact:
-    deploy_node_exporter: "{{ port_9100_check.failed | default(true) }}"
+    deploy_node_exporter: "{{ node_exporter_mode | trim != 'external' }}"
   tags: vm_collectors
 
 - name: Display node_exporter status
   ansible.builtin.debug:
     msg: >-
-      {% if deploy_node_exporter %}
+      {% if node_exporter_mode | trim == 'managed' %}
+      sib-node-exporter exists — reconciling the managed container
+      {% elif node_exporter_mode | trim == 'new' %}
       Port 9100 is free — will deploy node_exporter container
       {% else %}
-      Port 9100 already in use (existing node_exporter detected) — skipping container deployment, vmagent will scrape existing instance
+      Port 9100 already in use by an external node_exporter — skipping container deployment, vmagent will scrape existing instance
       {% endif %}
   tags: vm_collectors
 

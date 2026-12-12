@@ -27,8 +27,9 @@
     # =========================================================================
     # Docker-based checks
     # =========================================================================
+    # Names are anchored: a bare "falco" filter also matches sib-falcosidekick.
     - name: Check Falco container status
-      ansible.builtin.command: docker ps --filter name=falco --format "{{ '{{.Status}}' }}"
+      ansible.builtin.command: docker ps --filter name=^sib-falco$ --format "{{ '{{.Status}}' }}"
       register: falco_docker_status
       changed_when: false
       failed_when: false
@@ -36,27 +37,63 @@
       tags: falco
 
     - name: Check Alloy container status
-      ansible.builtin.command: docker ps --filter name=sib-alloy --format "{{ '{{.Status}}' }}"
+      ansible.builtin.command: docker ps --filter name=^sib-alloy$ --format "{{ '{{.Status}}' }}"
       register: alloy_docker_status
       changed_when: false
       failed_when: false
       when: docker_available | bool and sib_stack | default('vm') == 'grafana'
       tags: alloy
 
-    - name: Check VM collectors container status
-      ansible.builtin.command: >-
-        docker ps --filter name=sib-vmagent --filter name=sib-node-exporter --format "{{ '{{.Names}}: {{.Status}}' }}"
-      register: vm_collectors_docker_status
+    # One check per collector, so one running container can't vouch for the others.
+    - name: Check vmagent container status
+      ansible.builtin.command: docker ps -a --filter name=^sib-vmagent$ --format "{{ '{{.Status}}' }}"
+      register: vmagent_docker_status
       changed_when: false
       failed_when: false
       when: docker_available | bool and sib_stack | default('vm') == 'vm'
       tags: vm_collectors
 
+    - name: Check Vector container status
+      ansible.builtin.command: docker ps -a --filter name=^sib-vector$ --format "{{ '{{.Status}}' }}"
+      register: vector_docker_status
+      changed_when: false
+      failed_when: false
+      when: docker_available | bool and sib_stack | default('vm') == 'vm'
+      tags: vm_collectors
+
+    # -a: a stopped sib-node-exporter is still the managed exporter, and down.
+    - name: Check managed node_exporter container status
+      ansible.builtin.command: docker ps -a --filter name=^sib-node-exporter$ --format "{{ '{{.Status}}' }}"
+      register: node_exporter_docker_status
+      changed_when: false
+      failed_when: false
+      when: docker_available | bool and sib_stack | default('vm') == 'vm'
+      tags: vm_collectors
+
+    # Without sib-node-exporter, vmagent scrapes whatever listens on 9100.
+    - name: Check for an external node_exporter on 127.0.0.1:9100
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 9100
+        timeout: 2
+        state: started
+      register: node_exporter_port_check
+      ignore_errors: true
+      when:
+        - sib_stack | default('vm') == 'vm'
+        - (node_exporter_docker_status.stdout | default('')) | length == 0
+      tags: vm_collectors
+
     # =========================================================================
     # Native service checks
     # =========================================================================
+    # The falco role starts falco-modern-bpf and falls back to the legacy unit.
     - name: Check Falco native service status
-      ansible.builtin.command: systemctl is-active falco
+      ansible.builtin.shell: |
+        for unit in falco-modern-bpf falco; do
+          if systemctl is-active --quiet "$unit"; then echo "$unit"; exit 0; fi
+        done
+        exit 3
       register: falco_native_status
       changed_when: false
       failed_when: false
@@ -113,22 +150,39 @@
     - name: Set health status facts
       ansible.builtin.set_fact:
         falco_healthy: >-
-          {{ (falco_docker_status.stdout | default('')) is search('Up') or
-             (falco_native_status.stdout | default('')) == 'active' }}
+          {{ (falco_docker_status.stdout | default('')) is search('^Up') or
+             (falco_native_status.rc | default(1)) == 0 }}
         alloy_healthy: >-
-          {{ (alloy_docker_status.stdout | default('')) is search('Up') or
+          {{ (alloy_docker_status.stdout | default('')) is search('^Up') or
              (alloy_native_status.stdout | default('')) == 'active' }}
-        vm_collectors_healthy: >-
-          {{ (vm_collectors_docker_status.stdout | default('')) is search('Up') }}
+        vmagent_healthy: "{{ (vmagent_docker_status.stdout | default('')) is search('^Up') }}"
+        vector_healthy: "{{ (vector_docker_status.stdout | default('')) is search('^Up') }}"
+        # managed: sib-node-exporter exists (running or not); external: no
+        # container, but something answers on 9100; none: neither.
+        node_exporter_type: >-
+          {{ 'managed' if (node_exporter_docker_status.stdout | default('')) | length > 0 else
+             'external' if (node_exporter_port_check is not skipped and
+                            not (node_exporter_port_check.failed | default(true))) else 'none' }}
+        node_exporter_healthy: >-
+          {{ (node_exporter_docker_status.stdout | default('')) is search('^Up')
+             if (node_exporter_docker_status.stdout | default('')) | length > 0 else
+             (node_exporter_port_check is not skipped and
+              not (node_exporter_port_check.failed | default(true))) }}
         loki_reachable: "{{ loki_health.status | default(0) == 200 }}"
         vm_reachable: "{{ vm_health.status | default(0) == 200 }}"
         sidekick_reachable: "{{ sidekick_health.status | default(0) == 200 }}"
         falco_deployment_type: >-
-          {{ 'docker' if (falco_docker_status.stdout | default('')) is search('Up') else
-             'native' if (falco_native_status.stdout | default('')) == 'active' else 'none' }}
+          {{ 'docker' if (falco_docker_status.stdout | default('')) is search('^Up') else
+             ('native: ' ~ falco_native_status.stdout | trim) if (falco_native_status.rc | default(1)) == 0 else 'none' }}
         alloy_deployment_type: >-
-          {{ 'docker' if (alloy_docker_status.stdout | default('')) is search('Up') else
+          {{ 'docker' if (alloy_docker_status.stdout | default('')) is search('^Up') else
              'native' if (alloy_native_status.stdout | default('')) == 'active' else 'none' }}
+      tags: always
+
+    # Separate task: set_fact can't see facts set earlier in the same task.
+    - name: Set VM collectors health
+      ansible.builtin.set_fact:
+        vm_collectors_healthy: "{{ vmagent_healthy and vector_healthy and node_exporter_healthy }}"
       tags: always
 
     - name: Display health status
@@ -143,7 +197,9 @@
             {% if sib_stack | default('vm') == 'grafana' %}
             Alloy:     {{ '✅ Running' if alloy_healthy else '❌ NOT RUNNING' }} ({{ alloy_deployment_type | trim }})
             {% else %}
-            VM Collectors: {{ '✅ Running' if vm_collectors_healthy else '❌ NOT RUNNING' }} (docker)
+            vmagent:   {{ '✅ Running' if vmagent_healthy else '❌ NOT RUNNING' }} (docker)
+            Vector:    {{ '✅ Running' if vector_healthy else '❌ NOT RUNNING' }} (docker)
+            node_exporter: {{ '✅ Running' if node_exporter_healthy else '❌ NOT RUNNING' }} ({{ node_exporter_type | trim }})
             {% endif %}
             Docker:    {{ '✅ Available' if docker_available else '⚠️  Not installed' }}
           
@@ -164,7 +220,14 @@
 
     - name: Fail if critical services are down
       ansible.builtin.fail:
-        msg: "Critical services not healthy on {{ inventory_hostname }}"
+        msg: >-
+          Critical services not healthy on {{ inventory_hostname }}:
+          {{ ((['falco'] if not falco_healthy else [])
+              + (['alloy'] if sib_stack | default('vm') == 'grafana' and not alloy_healthy else [])
+              + (['vmagent'] if sib_stack | default('vm') == 'vm' and not vmagent_healthy else [])
+              + (['vector'] if sib_stack | default('vm') == 'vm' and not vector_healthy else [])
+              + (['node_exporter'] if sib_stack | default('vm') == 'vm' and not node_exporter_healthy else []))
+             | join(', ') }}
       when: >-
         not falco_healthy or
         (sib_stack | default('vm') == 'grafana' and not alloy_healthy) or

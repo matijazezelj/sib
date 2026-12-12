@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Backup and restore now report volume failures. Restore checks and stages all three archives before stopping services or replacing data (#92).
 - `make update` recreates changed core containers after pulling images (#93).
 - Analysis history hides expired entries and leaves hit counts unchanged when viewed. Cache keys now distinguish hosts, priorities, network endpoints and obfuscation mappings (#94, #95).
+- Fleet deployments update managed node_exporter containers, check native Falco and Alloy services, and fail if requested native rules cannot be copied. VM health checks require vmagent, Vector and node_exporter individually (#96, #97, #98, #100).
 - Threat intelligence refreshes retain the last good feed when a download returns a blank page, HTML or unusable entries (#99).
 
 ---

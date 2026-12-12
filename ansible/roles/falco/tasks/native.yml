@@ -1,6 +1,16 @@
 # Falco native installation
 ---
 
+# The file test runs on the controller, where the copy task reads its sources.
+- name: Check requested native rule sources before installation
+  ansible.builtin.assert:
+    that:
+      - "('/detection-config/rules/' ~ item) is file"
+    fail_msg: "Missing custom Falco rule for {{ inventory_hostname }}: {{ item }}"
+    quiet: true
+  loop: "{{ falco_custom_rules }}"
+  tags: falco
+
 - name: Add Falco GPG key (Debian/Ubuntu)
   ansible.builtin.apt_key:
     url: https://falco.org/repo/falcosecurity-packages.asc
@@ -84,6 +94,17 @@
   notify: Restart Falco
   tags: falco
 
+- name: Ensure Falco rules.d exists (falco.yaml loads it)
+  ansible.builtin.file:
+    path: /etc/falco/rules.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  tags: falco
+
+# No ignore_errors: a requested rules file that is missing must stop the
+# deploy, not leave the host running without its custom rules.
 - name: Deploy custom rules
   ansible.builtin.copy:
     src: "/detection-config/rules/{{ item }}"
@@ -93,7 +114,6 @@
     mode: '0644'
   loop: "{{ falco_custom_rules }}"
   notify: Restart Falco
-  ignore_errors: true
   tags: falco
 
 - name: Enable and start Falco service (modern-bpf)
@@ -114,7 +134,11 @@
   tags: falco
 
 - name: Verify Falco is running
-  ansible.builtin.shell: systemctl is-active falco-modern-bpf || systemctl is-active falco
+  ansible.builtin.shell: |
+    for unit in falco-modern-bpf falco; do
+      if systemctl is-active --quiet "$unit"; then echo "$unit"; exit 0; fi
+    done
+    exit 3
   register: falco_native_status
   changed_when: false
   failed_when: falco_native_status.rc != 0
