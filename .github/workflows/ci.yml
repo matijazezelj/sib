@@ -78,11 +78,11 @@ jobs:
       - name: Install dependencies
         run: |
           pip install -r analysis/requirements.txt
-          pip install pytest
+          pip install pytest ansible-core
 
       - name: Run analysis tests
         working-directory: analysis
         run: pytest tests/ -q
 
-      - name: Run script tests
+      - name: Run script and fleet tests
         run: pytest scripts/tests/ -q

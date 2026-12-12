@@ -389,6 +389,12 @@ no Falco, set `sib_expected: false`. See
 
 ## Updating Fleet
 
+### Verify a deployment
+
+- Native deployments fail if a file requested in `falco_custom_rules` cannot be copied to `/etc/falco/rules.d/`. Check the source files in `detection/config/rules/` before retrying.
+- The deployment summary checks `falco-modern-bpf` and falls back to the legacy `falco` service. On native Grafana-stack hosts it checks `alloy.service`.
+- On VM hosts, Ansible manages an existing `sib-node-exporter` container on each deploy. If that container is absent and port 9100 already accepts connections on loopback, Ansible leaves the external exporter in place.
+
 ### Push Rule Updates
 
 ```bash
@@ -413,7 +419,7 @@ make fleet-health
 
 Checks:
 - Falco is running
-- Collector containers are up (vmagent/node_exporter on the VM stack, Alloy on the Grafana stack); Vector isn't checked, and neither is data arriving
+- The Grafana stack requires Alloy. The VM stack checks vmagent, Vector and node_exporter separately. A stopped managed exporter fails the check. For an external exporter, the check only verifies that port 9100 accepts connections on loopback. Verify incoming data in Grafana as well.
 - VictoriaMetrics (or Loki) and Falcosidekick are reachable from the host
 
 ---

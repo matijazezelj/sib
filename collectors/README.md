@@ -111,16 +111,17 @@ docker compose -f compose-vm.yaml up -d --scale node-exporter=0
 ```yaml
 global:
   scrape_interval: 30s
+  scrape_timeout: 10s
 
 scrape_configs:
   - job_name: 'node'
     static_configs:
-      - targets: ['localhost:9100']
+      - targets: ['127.0.0.1:9100']
 ```
 
 #### Vector (`config/vector.toml`)
 
-Sends to VictoriaLogs at `http://${SIB_SERVER}:9428/insert/jsonline`. Logs are tagged with a `host` field. Fleet Overview log panels filter on `hostname` (which Ansible-deployed collectors set), so they don't include these logs.
+Sends to VictoriaLogs at `http://${SIB_SERVER}:9428/insert/jsonline`. Vector sets `hostname` from `HOSTNAME` and adds `collector=vector`. Fleet Overview filters on `hostname`. Older logs tagged only with `host` stay outside that filter.
 
 ---
 

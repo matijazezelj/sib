@@ -2,8 +2,13 @@
 # Falco role handlers
 
 - name: Restart Falco
+  # Restart the unit that is actually running: falco-modern-bpf can be
+  # enabled yet failed when the role fell back to the legacy falco unit.
   ansible.builtin.shell: |
-    if systemctl is-enabled falco-modern-bpf 2>/dev/null; then
+    for unit in falco-modern-bpf falco; do
+      if systemctl is-active --quiet "$unit"; then exec systemctl restart "$unit"; fi
+    done
+    if systemctl is-enabled --quiet falco-modern-bpf; then
       systemctl restart falco-modern-bpf
     else
       systemctl restart falco
