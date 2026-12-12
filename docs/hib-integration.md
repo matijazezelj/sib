@@ -271,19 +271,34 @@ reach a real Slack or Telegram. It simulates three hosts:
   CLI runs and no command is executed.
 - **`e2e-replay`:** recorded HIB events, so the session alerts are also checked
   without HIB: `protected.reverted`, a burst of denials, `sandbox.unavailable`,
-  and heartbeats that stopped 20 minutes ago.
+  and heartbeats that stopped 20 minutes ago. When the real HIB part is
+  skipped, it also gets recorded stand-ins for what only `e2e-hib` proves: a
+  `daemon.start` with `script_driver: true`, a refused `events.key`,
+  `scope.unavailable` and a burst of `auth.failure`. The authentication-failure,
+  hash-key, session-scope and test-mode alerts are then expected to fire for
+  `e2e-replay` instead.
 - **`e2e-stopped`:** heartbeats followed by a clean `daemon.stop`.
 
-It then checks, in order: the events were written; they reached storage under
-the right `hostname`; and every HIB alert rule is healthy, has evaluated since
-the data arrived, and fires for exactly the expected hosts (24 checks per
-stack); the critical-event alert must fire for both `protected.reverted` and
-`home.changed`. `KEEP=1 make e2e` leaves the stack up for a look (Grafana's address and
-password are printed); remove it with `docker compose -p sib-e2e down -v`.
+The test verifies that each host wrote distinct events, that the collector
+stored every denial under the expected hostname, and that Grafana evaluated
+each rule after ingestion. With real HIB it checks 24 rule and host combinations
+per stack, including both `protected.reverted` and `home.changed` for the
+critical-event alert. Replay alone checks 16 combinations.
 
-Not covered yet: Falco through Falcosidekick into storage (the Falco rules have
-their own test, `scripts/test-coding-agent-rules.sh`), `data.block` (it needs a
-sensitive workspace), and events from a real agent CLI.
+Every HIB rule must fire for at least one host. The VictoriaLogs plugin can
+report a query failure as no data, and the HIB rules treat no data as OK.
+A positive test catches a broken query that could otherwise appear healthy.
+This check runs during `make e2e`. Production rules still treat quiet periods
+as normal.
+
+Use `KEEP=1 make e2e` to leave the stack running for inspection. The command
+prints Grafana's address and password. Remove the test stack with
+`docker compose -p sib-e2e down -v`.
+
+For a separate synthetic Falcosidekick event and local webhook test, see
+[alert delivery](grafana-alerts.md#local-delivery-test). Live Falco syscall
+capture, `data.block` and real agent CLI events remain outside this test.
+The Falco rule pack has a separate test in `scripts/test-coding-agent-rules.sh`.
 
 ## Privacy of the event log
 

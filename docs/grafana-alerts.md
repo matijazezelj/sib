@@ -151,6 +151,22 @@ Notification policies are organisation-wide, so SIB is careful with them:
 Settings are read when the container starts. `make install-grafana` recreates
 it, so changing `.env` and re-running the target is enough.
 
+### Local delivery test
+
+With Docker Compose, pytest and PyYAML installed, run this from the repo root.
+
+```bash
+SIB_TEST_DELIVERY=1 python3 -m pytest -s scripts/tests/test_delivery_docker.py
+```
+
+The first run may download container images and the VictoriaLogs plugin.
+Each stack gets its own temporary network and local webhook receiver.
+The test submits a synthetic Falco event to Falcosidekick, checks its webhook,
+and waits for Grafana to send firing and resolved notifications for the
+syscall drop rule. The test shortens the evaluation window and notification
+timers. It uses no live contact points or host ports. Verify live routing
+separately before relying on it.
+
 ## External heartbeat
 
 Grafana can't tell you that Grafana is down. Point an external monitor at it:
