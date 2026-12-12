@@ -49,7 +49,7 @@ jobs:
       - name: Shell script lint (shellcheck)
         run: |
           sudo apt-get install -y shellcheck
-          shellcheck --severity=warning scripts/*.sh
+          shellcheck --severity=warning scripts/*.sh threatintel/update-feeds.sh
 
       - name: Test Falcosidekick config generation
         run: scripts/test-sidekick-config.sh
@@ -84,5 +84,5 @@ jobs:
         working-directory: analysis
         run: pytest tests/ -q
 
-      - name: Run Grafana alerting generator tests
+      - name: Run script tests
         run: pytest scripts/tests/ -q

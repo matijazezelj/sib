@@ -302,6 +302,8 @@ docker stats sib-falco
 
 ### Feed Download Fails
 
+The updater keeps the previous copy after a download failure, blank response, HTML page or list with no usable public IPv4 addresses or ranges. A response containing only `#` or `;` comments counts as a valid empty feed and clears its previous entries. Check the per-feed warnings and combined counts before deploying generated rules. To rebuild from saved copies, run `THREATINTEL_OFFLINE=1 make update-threatintel`.
+
 Check network connectivity:
 ```bash
 curl -I https://feodotracker.abuse.ch/downloads/ipblocklist.txt
