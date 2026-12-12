@@ -10,6 +10,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 - Backup and restore now report volume failures. Restore checks and stages all three archives before stopping services or replacing data (#92).
 - `make update` recreates changed core containers after pulling images (#93).
+- Analysis history hides expired entries and leaves hit counts unchanged when viewed. Cache keys now distinguish hosts, priorities, network endpoints and obfuscation mappings (#94, #95).
 
 ---
 

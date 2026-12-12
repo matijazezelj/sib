@@ -177,9 +177,10 @@ The obfuscation level is set in `analysis/config.yaml` (`obfuscation_level: mini
 The cache applies to `GET /analyze`, which the Grafana link uses. The JSON API and the CLI call the model every time.
 
 - Cache entries expire after `ANALYSIS_CACHE_TTL` seconds (default: 24 hours; set it in `.env`)
-- Cache keys are normalized: timestamps, numeric IDs, IPs, and container IDs are stripped so similar alerts share a single cache entry
-- Duplicate requests increment a `dedup_count` counter rather than re-running analysis
-- A failed analysis is cached too (see [Troubleshooting](#troubleshooting))
+- Cache keys include the rule, host, priority, normalized alert text, obfuscation level and value mapping. Alerts that differ only by a timestamp or process ID can share an entry. Changing the host, IP address or port triggers a new analysis.
+- History shows unexpired entries. Viewing a result leaves `dedup_count` and `last_seen` unchanged. Only a matching `GET /analyze` request records another occurrence.
+- After upgrading, old entries remain in history until they expire. New requests use the updated key format.
+- The API skips caching failed analyses. Retry the request after fixing the cause.
 
 ### Storage Backend
 
@@ -231,7 +232,7 @@ The API home page lists all endpoints and shows cached analysis count:
 
 ![API Home Page](assets/images/ai-api-page.png)
 
-Browse all past analyses from the history view:
+Browse the 100 most recent unexpired entries in the history view. The JSON endpoint `/api/history` defaults to 50 entries and accepts a `limit` from 1 to 1000.
 
 ![Analysis History](assets/images/ai-api-history.png)
 
@@ -307,7 +308,7 @@ TOKEN=$(grep '^ANALYSIS_API_TOKEN=' .env | cut -d= -f2)
 GET /analyze?output={alert text}&rule={rule}&priority={priority}&hostname={host}
 ```
 
-Returns an HTML page with the analysis. The result is cached and, unless you add `store=false`, written to the log storage. `show_mapping=true` adds the table of replaced values.
+Returns an HTML page with the analysis. A successful new result is cached and, unless you add `store=false`, written to log storage. Cache hits skip the write. `show_mapping=true` adds the table of replaced values.
 
 ### JSON API
 
@@ -384,12 +385,7 @@ The model call failed. The CLI prints the error:
 docker exec sib-analysis python analyzer.py --limit 1 --last 24h
 ```
 
-The web page caches the failed result as well. To clear the cache after fixing the cause (this removes the history):
-
-```bash
-make uninstall-analysis
-make install-analysis
-```
+Check `make logs-analysis`, fix the model or provider error and reload the analysis link. You can keep your history.
 
 ### Ollama Not Reachable
 
