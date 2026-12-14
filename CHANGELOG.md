@@ -7,11 +7,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+---
+
+## [0.11.0] - 2026-12-14
+
+This release adds direct alert query checks and safer fleet updates. Query checks, heartbeat outage and recovery, and fleet deployment were verified only in isolated local tests and a disposable VM. Production alert delivery and the external heartbeat monitor remain unverified. Read the [upgrade notes](docs/upgrade.md#0110) before the next fleet deployment.
+
 ### Added
 - `make check-alert-queries` checks active VictoriaLogs alert expressions directly, including queries Grafana may report as healthy with no data. VM end-to-end runs now perform the same check.
 - An opt-in local Docker test checks heartbeat delivery, interruption and recovery on both stacks.
 
 ### Fixed
+- Host authentication by `/usr/bin/sudo` or `/bin/sudo` no longer triggers *Critical Shadow File Read*. Reads by the invoked command remain covered (#110).
+- Host commands matching single-directory Ansible task cleanup now produce a Warning instead of a Critical alert. Bulk removals with additional targets retain Critical priority.
 - Unchanged Docker fleet deployments keep Falco running. The first deployment recreates the sensor once to track its configuration checksum (#107).
 - Fleet deployments respect the inventory's `sib_server` and reject missing or blank destinations (#108).
 - `make update-rules` validates staged rules before replacing live files and checks Docker mounts even when the sensor is restarting (#109).
