@@ -18,7 +18,7 @@ The rules live in `detection/config/rules/`. Falco loads the files listed under 
 | File | Loaded | Contents |
 |------|--------|----------|
 | `falco_rules.yaml` | Yes | A selection of the upstream Falco rules (15 rules) and the shared macros the other packs use |
-| `custom_rules.yaml` | Yes | SIB's own rules (60 rules), mapped to MITRE ATT&CK |
+| `custom_rules.yaml` | Yes | SIB's own rules (61 rules), mapped to MITRE ATT&CK |
 | `falco-incubating_rules.yaml`, `falco-sandbox_rules.yaml` | Yes | Empty placeholders for your own incubating or experimental rules |
 | `cloud_rules.yaml` | Opt-in | AWS/GCP/Azure: metadata service, credentials, cloud CLIs (6 rules) |
 | `webserver_rules.yaml` | Opt-in | Nginx, Apache, PHP-FPM: shells and downloads from web processes (6 rules) |
@@ -66,7 +66,7 @@ Rules loaded by default (`falco_rules.yaml` and `custom_rules.yaml`):
 | Collection | 3 | Data Staged in Tmp (T1074.001), Database Dump (T1005), Screenshot or Screen Capture (T1113) |
 | Command and Control | 7 | Outbound Connection to Suspicious Port, Socat Tunnel (T1572), Tor Connection Attempt (T1090.003) |
 | Exfiltration | 3 | Data Exfiltration via Curl (T1048), Archive Creation Before Exfil (T1560), DNS Exfiltration Attempt (T1048.003) |
-| Impact | 5 | Detect Cryptocurrency Mining Process (T1496), File Deletion in Bulk (T1485), Disk Wipe Attempt (T1561) |
+| Impact | 6 | Detect Cryptocurrency Mining Process (T1496), File Deletion in Bulk (T1485), Disk Wipe Attempt (T1561) |
 
 Opt-in packs add:
 
@@ -103,7 +103,7 @@ Add a `mitre_<tactic>` tag so the event shows on the MITRE dashboard. Validate w
 
 ## Tuning already in the bundled rules
 
-The bundled rules exclude these known-benign cases. Everything else in the same rules stays active.
+The bundled rules treat the following activity separately to reduce routine alerts.
 
 - `/etc/passwd` is not in the sensitive-file list: it is world-readable, and routine account lookups made it the most frequent event by far. `/etc/shadow`, `/etc/sudoers` and `/etc/ssh/sshd_config` stay monitored.
 - Pi-hole: writes below `/etc/pihole/`, and its downloads and copies through `/tmp` during gravity updates.
@@ -114,7 +114,9 @@ The bundled rules exclude these known-benign cases. Everything else in the same 
 - Unbound DNS replies from remote port 53 that land on one of those ports are excluded; other use of the ports stays.
 - *Container Running as Root* fires only for the container's PID 1, not for every root healthcheck and child process.
 - Local read-only VictoriaLogs queries (`curl --data-urlencode` against `http://127.0.0.1:9428/select/logsql/query`) are excluded; curl upload detection stays active elsewhere.
-- Wazuh's `wazuh-modulesd` on the host reading `/etc/shadow` and `/etc/sudoers`, and updating `/etc/.pwd.lock`.
+- *Critical Shadow File Read* skips reads by the host's `sudo` process at `/usr/bin/sudo` or `/bin/sudo`. The command launched by `sudo` is checked separately. Other installation paths still alert. Container reads remain covered.
+- *Ansible Task Directory Cleanup* reports Warning when the host's system `rm` uses `-f -r` on a single generated task path below `/home/<user>/.ansible/tmp/`. The command line alone cannot confirm that Ansible launched it or resolve symlinks. The same command run manually gets the same priority. Other matching bulk deletions, including commands with extra targets, retain Critical priority.
+- The base rules allow Wazuh's host `wazuh-modulesd` to read `/etc/shadow` and `/etc/sudoers` and update `/etc/.pwd.lock`. The separate critical shadow rule still covers Wazuh reads.
 - `modprobe -n` / `--dry-run` and Docker's `modprobe -q -- veth…` probes; real module loading and removal stays Critical.
 
 Before adding your own exclusions, see the tuning advice in [Configuration](configuration.md#authenticated-webhooks-and-agent-driven-triage).

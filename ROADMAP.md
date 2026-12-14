@@ -5,7 +5,7 @@ This is a living roadmap. Priorities may shift based on feedback and community c
 ## Recently shipped
 - CI pipeline with shellcheck, Python linting, and Docker Compose validation
 - Onboarding docs: minimal install, FAQ, hardening guide, troubleshooting
-- 60 custom detection rules (plus optional cloud and web server packs) mapped across all 12 MITRE ATT&CK tactics
+- 61 custom detection rules (plus optional cloud and web server packs) mapped across all 12 MITRE ATT&CK tactics
 - Fleet deployment via Ansible (Dockerized, no local install needed)
 - AI-powered alert analysis with obfuscation (Anthropic, OpenAI, Ollama)
 - mTLS support for encrypted fleet communication
@@ -21,13 +21,13 @@ This is a living roadmap. Priorities may shift based on feedback and community c
 - Asset context from [AIB](docs/aib-integration.md) in AI alert analysis (metadata, blast radius, audit findings)
 - SELinux-enforcing hosts with Podman or Docker
 - Safer backup, restore, upgrades and threat intel refreshes, with isolated delivery and recovery tests (v0.10.4)
+- Direct alert query checks and safer fleet updates, with isolated heartbeat outage tests and a disposable VM test of fleet deployment, rule updates and upgrades (v0.11.0)
 
-## Next (v0.11.0)
-Production readiness priorities
+## Next
+Production checks still pending
 - Verify production alert delivery and recovery
-- Detect broken alert queries that Grafana reports as healthy with no data
-- Test fleet deployment, rule updates and upgrades on a fresh disposable VM
-- Verify the external heartbeat during outages and recovery on both stacks
+- Schedule `make check-alert-queries` with a job monitor after deployment
+- Verify the external heartbeat with a separate monitor during real outages and recovery
 
 ## 3–6 months
 - Dashboards for compliance views (e.g., CIS focus)

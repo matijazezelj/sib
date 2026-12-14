@@ -44,8 +44,9 @@ nav_order: 9
 
 ## Version-specific notes
 
-### Unreleased
+### 0.11.0
 
+- If you maintain a local `custom_rules.yaml`, merge the [sudo and Ansible tuning](detection.md#tuning-already-in-the-bundled-rules) before deploying. Run `make test-rules` to check the local packs. On existing fleet hosts use `make update-rules LIMIT=<host>` to validate and install the new rules.
 - Move any local `sib_server` override from `ansible/inventory/group_vars/all.yml` to `all.vars` in `ansible/inventory/hosts.yml`. The fleet playbook now stops when the destination is missing or blank.
 - Allow for a one-time Falco container replacement on the next Docker fleet deployment to add the configuration checksum. Use `LIMIT` to roll out one host at a time.
 - Run `make refresh-alerts` to suppress resolved heartbeat messages. Keep the heartbeat URL and notification policy settings in place.

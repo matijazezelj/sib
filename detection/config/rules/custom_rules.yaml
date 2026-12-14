@@ -9,11 +9,15 @@
 # Critical Shadow Access
 # ---------------------------------------------
 
+# Only the host sudo executable itself performs the authentication lookup.
+# Commands run through sudo are separate processes and still match.
 - rule: Critical Shadow File Read
-  desc: Detects direct reads of /etc/shadow at critical priority
+  desc: Detects reads of /etc/shadow outside routine host sudo authentication
   condition: >
-    open_read and 
-    fd.name = "/etc/shadow"
+    open_read and
+    fd.name = "/etc/shadow" and
+    not (container.id = host and proc.name = sudo and
+         proc.exepath in (/usr/bin/sudo, /bin/sudo))
   output: >
     CRITICAL: Shadow file accessed 
     (user=%user.name user_uid=%user.uid command=%proc.cmdline 
@@ -408,6 +412,23 @@
 # Impact Detection (T1485, T1486, T1489)
 # ---------------------------------------------
 
+# The command line cannot prove who issued it or resolve symlinks.
+# Keep these events visible at Warning, including when rule_matching is all.
+- macro: sib_ansible_task_cleanup
+  condition: >
+    (container.id = host and proc.exepath in (/usr/bin/rm, /bin/rm) and
+         proc.cmdline regex "^rm -f -r /home/[a-zA-Z0-9_-]+/[.]ansible/tmp/ansible-tmp-[0-9]+[.][0-9]+-[0-9]+-[0-9]+/?$")
+
+- rule: Ansible Task Directory Cleanup
+  desc: Host rm matches the shape of an Ansible temporary directory cleanup
+  condition: >
+    spawned_process and proc.name = "rm" and sib_ansible_task_cleanup
+  output: >
+    Ansible-style temporary directory cleanup
+    (user=%user.name command=%proc.cmdline parent=%proc.pname container_id=%container.id)
+  priority: WARNING
+  tags: [impact, cleanup, mitre_impact, T1485]
+
 - rule: File Deletion in Bulk
   desc: Detects mass file deletion (potential ransomware or destruction)
   condition: >
@@ -419,7 +440,8 @@
     (proc.cmdline contains "/home" or
      proc.cmdline contains "/var" or
      proc.cmdline contains "/etc" or
-     proc.cmdline contains "/*")
+     proc.cmdline contains "/*") and
+    not sib_ansible_task_cleanup
   output: >
     Mass file deletion detected 
     (user=%user.name command=%proc.cmdline container_id=%container.id)
