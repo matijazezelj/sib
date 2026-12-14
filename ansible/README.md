@@ -42,7 +42,7 @@ vim ansible/inventory/hosts.yml
 ```
 
 Update the following:
-- `sib_server`: IP of your central SIB server
+- Set `sib_server` to the IP or hostname of your central SIB server under `all.vars` in `inventory/hosts.yml`. A setting in `inventory/group_vars/all.yml` takes precedence over that value.
 - `fleet.hosts`: Add your target hosts
 - SSH credentials
 
@@ -292,7 +292,11 @@ Add custom Falco rules to `detection/config/rules/`, then push to fleet:
 make update-rules
 ```
 
-Only the files listed in `falco_custom_rules` are pushed. They are copied to the Docker (`/etc/sib/falco/rules.d`) or native (`/etc/falco/rules.d`) location, validated together with `falco_rules.yaml`, and Falco is restarted only if validation passes.
+The playbook stages the files listed in `falco_custom_rules` and validates them
+together with `falco_rules.yaml` before updating the watched directory
+(`/etc/sib/falco/rules.d` on Docker or `/etc/falco/rules.d` on native hosts).
+Docker validation uses the installed image in a temporary container without
+network access. Falco restarts when validated files change.
 
 ## Troubleshooting
 

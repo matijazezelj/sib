@@ -22,6 +22,7 @@
     src: "/detection-config/rules/{{ item }}"
     dest: "/etc/sib/falco/rules.d/{{ item }}"
     mode: '0644'
+  register: falco_docker_rules
   loop: "{{ falco_custom_rules }}"
   tags: falco
 
@@ -54,18 +55,15 @@
   when: is_lxc
   tags: falco
 
-- name: Check if Falco container exists
-  community.docker.docker_container_info:
-    name: sib-falco
-  register: falco_container
+# The config is a single-file bind mount. An atomic template replacement
+# changes its inode, so even a retry after an interrupted deployment must
+# reconcile the running container with the file on disk.
+- name: Read deployed Falco configuration checksum
+  ansible.builtin.stat:
+    path: /etc/sib/falco/falco.yaml
+    checksum_algorithm: sha256
+  register: falco_docker_config
   when: not is_lxc
-  tags: falco
-
-- name: Stop existing Falco container
-  community.docker.docker_container:
-    name: sib-falco
-    state: absent
-  when: not is_lxc and falco_container.exists
   tags: falco
 
 - name: Run Falco container
@@ -73,6 +71,9 @@
     name: sib-falco
     image: "falcosecurity/falco:{{ falco_version }}"
     state: started
+    restart: "{{ falco_docker_rules is changed }}"
+    labels:
+      sib.falco.config-sha256: "{{ falco_docker_config.stat.checksum | default('pending') }}"
     restart_policy: unless-stopped
     privileged: true
     network_mode: host
@@ -103,7 +104,7 @@
   tags: falco
 
 - name: Verify Falco is running
-  ansible.builtin.command: docker ps --filter name=sib-falco --format "{{ '{{.Status}}' }}"
+  ansible.builtin.command: docker ps --filter name=^sib-falco$ --format "{{ '{{.Status}}' }}"
   register: falco_status
   changed_when: false
   failed_when: "'Up' not in falco_status.stdout"

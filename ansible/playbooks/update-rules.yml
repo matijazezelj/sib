@@ -15,66 +15,114 @@
     rules_source: /detection-config/rules
 
   tasks:
-    # Go by what is actually running: deployment_strategy may be 'auto'.
-    - name: Check whether Falco runs as the sib-falco container
-      ansible.builtin.command: docker ps -q --filter name=^sib-falco$
+    # Include stopped and restarting sensors. A broken live rule can prevent
+    # docker exec from working, but the container metadata remains available.
+    - name: Find the managed Falco container
+      ansible.builtin.shell: |
+        if command -v docker >/dev/null 2>&1; then
+          docker ps -aq --filter 'name=^sib-falco$'
+        fi
       register: falco_container
       changed_when: false
-      failed_when: false
+      check_mode: false
       tags: always
 
     - name: Set Falco runtime and rules directory
       ansible.builtin.set_fact:
-        falco_runtime: "{{ 'docker' if (falco_container.rc == 0 and falco_container.stdout | trim) else 'native' }}"
-        # docker: host directory mounted at /etc/falco/rules.d in the container
-        falco_rules_dir: "{{ '/etc/sib/falco/rules.d' if (falco_container.rc == 0 and falco_container.stdout | trim) else '/etc/falco/rules.d' }}"
+        falco_runtime: "{{ 'docker' if falco_container.stdout | default('') | trim else 'native' }}"
+        falco_rules_dir: "{{ '/etc/sib/falco/rules.d' if falco_container.stdout | default('') | trim else '/etc/falco/rules.d' }}"
       tags: always
 
-    # Containers deployed before the fix mount the rules elsewhere, so the
-    # deployed custom rules file is missing from rules.d inside them.
-    - name: Check the container sees the deployed rules in rules.d
-      ansible.builtin.command: docker exec sib-falco test -f /etc/falco/rules.d/{{ falco_custom_rules | first }}
-      register: rules_mount
+    - name: Read the installed image and mounts without executing in the sensor
+      ansible.builtin.command:
+        argv:
+          - docker
+          - inspect
+          - --format
+          - "{{ '{{.Image}} {{json .Mounts}}' }}"
+          - sib-falco
+      register: falco_inspect
+      check_mode: false
       changed_when: false
-      failed_when: false
       when: falco_runtime == 'docker'
       tags: always
 
-    - name: Stop on containers deployed before rules.d was mounted
-      ansible.builtin.fail:
-        msg: >-
-          sib-falco on {{ inventory_hostname }} was deployed with the old rules mount,
-          so it never loaded custom rules. Run 'make deploy-fleet LIMIT={{ inventory_hostname }}'
-          once to recreate it, then 'make update-rules' works.
-      when: falco_runtime == 'docker' and rules_mount.rc != 0
+    - name: Require the current Docker rules mount
+      ansible.builtin.assert:
+        that:
+          - >-
+            (falco_inspect.stdout.split(' ', 1)[1] | from_json
+             | selectattr('Destination', 'equalto', '/etc/falco/rules.d')
+             | selectattr('Source', 'equalto', falco_rules_dir) | list | length) == 1
+        fail_msg: >-
+          sib-falco on {{ inventory_hostname }} lacks the current rules mount.
+          Run 'make deploy-fleet LIMIT={{ inventory_hostname }}' once before updating rules.
+      when: falco_runtime == 'docker'
       tags: always
 
-    - name: Copy custom rules to host
-      ansible.builtin.copy:
-        src: "{{ rules_source }}/{{ item }}"
-        dest: "{{ falco_rules_dir }}/{{ item }}"
-        owner: root
-        group: root
-        mode: '0644'
-        backup: true
+    - name: Check rule filenames
+      ansible.builtin.assert:
+        that:
+          - item == (item | basename)
+          - item not in ['', '.', '..']
       loop: "{{ falco_custom_rules }}"
-      notify: Restart Falco
-      tags: deploy
+      tags: [validate, deploy]
 
-    # Custom rules use macros from falco_rules.yaml, so validate them together.
-    - name: Validate Falco rules syntax
-      ansible.builtin.command: >-
-        {{ 'docker exec sib-falco ' if falco_runtime == 'docker' else '' }}falco
-        -V /etc/falco/falco_rules.yaml
-        {% for f in falco_custom_rules %}-V /etc/falco/rules.d/{{ f }} {% endfor %}
-      register: validation
-      changed_when: false
-      tags: validate
+    - name: Validate staged rules before touching the directory watched by Falco
+      tags: [validate, deploy]
+      block:
+        - name: Create a private staging directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: sib-rules-
+          register: staged
+          check_mode: false
+          changed_when: false
 
-    - name: Display validation result
-      ansible.builtin.debug:
-        msg: "Rules validated on {{ inventory_hostname }} ({{ falco_runtime }})"
-      tags: validate
+        - name: Stage candidate files
+          check_mode: false
+          changed_when: false
+          ansible.builtin.copy:
+            src: "{{ rules_source }}/{{ item }}"
+            dest: "{{ staged.path }}/{{ item }}"
+            mode: '0644'
+          loop: "{{ falco_custom_rules }}"
+
+        # Evaluate all candidates together after the base macros. Use the
+        # exact installed image without the running sensor's privileges.
+        - name: Validate Falco rules syntax
+          check_mode: false
+          vars:
+            validator: >-
+              {{ ['docker', 'run', '--rm', '--network', 'none', '--entrypoint', 'falco',
+                  '-v', staged.path ~ ':/candidate:ro,Z', falco_inspect.stdout.split(' ')[0]]
+                 if falco_runtime == 'docker' else ['falco'] }}
+            prefix: "{{ '/candidate/' if falco_runtime == 'docker' else staged.path ~ '/' }}"
+          ansible.builtin.command:
+            argv: >-
+              {{ validator + ['-V', '/etc/falco/falco_rules.yaml'] +
+                 (['-V'] | product(falco_custom_rules | map('regex_replace', '^', prefix)) | flatten) }}
+          changed_when: false
+
+        - name: Install only the validated files
+          ansible.builtin.copy:
+            remote_src: true
+            src: "{{ staged.path }}/{{ item }}"
+            dest: "{{ falco_rules_dir }}/{{ item }}"
+            owner: root
+            group: root
+            mode: '0644'
+          loop: "{{ falco_custom_rules }}"
+          notify: Restart Falco
+          when: "'all' in ansible_run_tags or 'deploy' in ansible_run_tags"
+      always:
+        - name: Remove staged rules
+          check_mode: false
+          changed_when: false
+          ansible.builtin.file:
+            path: "{{ staged.path }}"
+            state: absent
+          when: staged.path is defined
 
   handlers:
     - name: Restart Falco

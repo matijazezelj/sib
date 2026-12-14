@@ -5,10 +5,12 @@
 # SIB Central Server Configuration
 # =============================================================================
 
-# IP address of the SIB central server — MUST be set in your inventory file
-# (ansible/inventory/hosts.yml) under all.vars.sib_server
-# Example: sib_server: "192.168.1.100"
-sib_server: ""
+# IP address or hostname of the SIB central server. Set it in your inventory
+# file (ansible/inventory/hosts.yml) under all.vars, e.g.
+#   sib_server: "192.168.1.100"
+# Deliberately not defined here: this file outranks the inventory file's
+# all.vars, so any value here (even "") would silently replace yours.
+# deploy-fleet.yml stops before touching any host when it is missing or blank.
 
 # Stack selection for fleet collectors: vm or grafana
 # vm = VictoriaLogs + VictoriaMetrics (default, uses vmagent + node_exporter)

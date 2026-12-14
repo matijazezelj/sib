@@ -403,9 +403,17 @@ make update-rules
 
 This pushes custom rules from `detection/config/rules/` to all fleet hosts.
 
-It copies only the files listed in `falco_custom_rules` (default: `custom_rules.yaml`), validates
-them together with Falco's `falco_rules.yaml`, and restarts Falco (the `sib-falco` container
-on Docker hosts, the systemd service on native hosts).
+The playbook stages all files in `falco_custom_rules` (default `custom_rules.yaml`)
+in a temporary directory on each host. It checks them together with Falco's
+`falco_rules.yaml`. Docker hosts run the installed image with networking disabled
+for validation. Native hosts use their local Falco binary. If validation fails,
+the live files stay in place. After validation the playbook copies the files
+one at a time and restarts Falco when they change. A copy failure can leave a
+partial update. Correct the failure and rerun the playbook.
+
+Docker deployments now label the sensor with a checksum of its configuration.
+The first deployment after upgrading replaces the previous container once.
+Repeating the same deployment keeps the existing sensor running.
 
 > **Upgrading:** Docker hosts deployed before custom rules were mounted at
 > `/etc/falco/rules.d` never loaded them. `make update-rules` stops on such a host and

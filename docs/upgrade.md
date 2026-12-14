@@ -44,6 +44,12 @@ nav_order: 9
 
 ## Version-specific notes
 
+### Unreleased
+
+- Move any local `sib_server` override from `ansible/inventory/group_vars/all.yml` to `all.vars` in `ansible/inventory/hosts.yml`. The fleet playbook now stops when the destination is missing or blank.
+- Allow for a one-time Falco container replacement on the next Docker fleet deployment to add the configuration checksum. Use `LIMIT` to roll out one host at a time.
+- Run `make refresh-alerts` to suppress resolved heartbeat messages. Keep the heartbeat URL and notification policy settings in place.
+
 ### 0.10.4
 
 - Regenerate any Falco rules you converted with older versions of `sigma2sib`. Review the output and replace the old copies in your active rules file. See [Sigma conversion](sigma-rules.md).
