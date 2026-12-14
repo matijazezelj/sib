@@ -7,6 +7,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Falco rule priority (#112). Ordinary shadow reads now reach the critical rule on both server and fleet. Specific process alerts take precedence over the generic root container startup notice. First-match reporting and host sudo tuning remain in place.
+
 ---
 
 ## [0.11.0] - 2026-12-14

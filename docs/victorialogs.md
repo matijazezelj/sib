@@ -120,7 +120,7 @@ priority:Critical
 hostname:web-server-01
 
 # Events with a specific rule
-rule:"Read sensitive file untrusted"
+rule:"Critical Shadow File Read"
 
 # Aggregate by rule
 * | stats by (rule) count() as Count

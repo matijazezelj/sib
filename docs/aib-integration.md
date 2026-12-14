@@ -123,7 +123,7 @@ The LLM prompt is constructed only from the fields that are actually populated. 
 
 Given a Falco alert:
 ```
-Read sensitive file untrusted: user=appuser file=/etc/shadow
+Critical Shadow File Read: user=appuser file=/etc/shadow
 container=payment-api namespace=production host=k8s-node-3
 ```
 

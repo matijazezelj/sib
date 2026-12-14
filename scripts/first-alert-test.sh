@@ -95,7 +95,7 @@ echo ""
 START_TIME=$(date +%s.%N)
 
 # Trigger a real Falco detection by reading /etc/shadow
-# This will generate a "Read sensitive file untrusted" event
+# This will generate a "Critical Shadow File Read" event
 echo -e "${CYAN}Triggering security event...${NC}"
 echo -e "  ${YELLOW}→${NC} Reading /etc/shadow (triggers Falco detection)"
 
@@ -131,7 +131,7 @@ DETECTED=false
 for i in $(seq 1 $TIMEOUT); do
     RESULT=$(query_logs)
     
-    if echo "$RESULT" | grep -q "shadow\|sensitive\|Read sensitive file"; then
+    if echo "$RESULT" | grep -qiE "shadow|sensitive"; then
         DETECTED=true
         END_TIME=$(date +%s.%N)
         break
