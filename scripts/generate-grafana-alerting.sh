@@ -239,6 +239,8 @@ EOF
     receivers:
       - uid: sib-heartbeat
         type: webhook
+        # A push monitor counts any POST as healthy, including a resolution.
+        disableResolveMessage: true
         settings:
           url: $GRAFANA_HEARTBEAT_URL
           httpMethod: POST

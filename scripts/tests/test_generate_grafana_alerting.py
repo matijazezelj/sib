@@ -113,6 +113,15 @@ def test_managed_webhook_owns_policy(sib):
         ("severity", "=", "critical"), ("severity", "=", "warning")}
 
 
+@pytest.mark.parametrize("managed", ["true", "false"])
+def test_only_heartbeat_suppresses_resolution(sib, managed):
+    run(sib, GRAFANA_ALERT_WEBHOOK_URL=SLACK, GRAFANA_HEARTBEAT_URL=HEARTBEAT,
+        GRAFANA_MANAGE_NOTIFICATION_POLICY=managed)
+    receivers = {r["uid"]: r for cp in notifications(sib)["contactPoints"] for r in cp["receivers"]}
+    assert receivers["sib-heartbeat"]["disableResolveMessage"] is True
+    assert not receivers["sib-alerts"].get("disableResolveMessage")
+
+
 def test_managed_heartbeat_route_is_scoped_by_alertname(sib):
     run(sib, GRAFANA_ALERT_WEBHOOK_URL=SLACK, GRAFANA_HEARTBEAT_URL=HEARTBEAT)
     routes = notifications(sib)["policies"][0]["routes"]

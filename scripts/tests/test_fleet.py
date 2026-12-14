@@ -401,3 +401,63 @@ def test_native_rule_preflight(host, rules):
         assert "Missing custom Falco rule for localhost: missing.yaml" in result.stdout
     else:
         assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_docker_falco_reconciles_without_unconditional_removal():
+    tasks = load(ANSIBLE / "roles/falco/tasks/docker.yml")
+    containers = [t["community.docker.docker_container"] for t in tasks if "community.docker.docker_container" in t]
+    run, = containers
+    assert run["state"] == "started"
+    assert "falco_docker_config.stat.checksum" in run["labels"]["sib.falco.config-sha256"]
+    assert run["restart"] == "{{ falco_docker_rules is changed }}"
+
+
+@needs_ansible
+@pytest.mark.parametrize("runtime", ["docker", "native"])
+def test_rules_rejected_before_install(host, runtime):
+    """Run the actual update tasks on temporary files. Fail the second rule."""
+    root = host.root
+    live = root / "live"
+    live.mkdir()
+    source = root / "source"
+    source.mkdir()
+    (live / "one.yaml").write_text("original")
+    (source / "one.yaml").write_text("new")
+    (source / "two.yaml").write_text("bad")
+    validator = root / "bin/falco"
+    validator.write_text("""#!/bin/sh
+echo "$@" > "$STUB_DIR/args"
+exit 1
+""")
+    validator.chmod(0o755)
+    (root / "bin/docker").write_text("""#!/bin/sh
+case "$1" in
+  ps) if [ -f "$STUB_DIR/docker" ]; then echo test-id; else exit 1; fi ;;
+  inspect) cat "$STUB_DIR/docker" ;;
+  run) exec falco "$@" ;;
+  *) exit 88 ;;
+esac
+""")
+    if runtime == "docker":
+        mounts = [{"Source": str(live), "Destination": "/etc/falco/rules.d"}]
+        (root / "stub/docker").write_text("sha256:example " + json.dumps(mounts))
+    plays = load(ANSIBLE / "playbooks/update-rules.yml")
+    plays[0].update(hosts="localhost", gather_facts=False)
+    pb = root / "update.yml"
+    pb.write_text(yaml.safe_dump(plays, sort_keys=False))
+    result = host.playbook(pb, args=["--tags", "deploy"], rules_source=str(source),
+                           deployment_strategy=runtime, falco_rules_dir=str(live),
+                           falco_custom_rules=["one.yaml", "two.yaml"])
+    assert result.returncode != 0
+    assert (live / "one.yaml").read_text() == "original"
+    assert not (live / "two.yaml").exists()
+    assert (root / "stub/args").exists(), result.stdout + result.stderr
+    args = (root / "stub/args").read_text().split()
+    assert args[-6:-3] == ["-V", "/etc/falco/falco_rules.yaml", "-V"]
+    assert args[-3].endswith("/one.yaml") and args[-1].endswith("/two.yaml")
+    if runtime == "docker":
+        assert "sha256:example" in args
+        stage = Path(args[args.index("-v") + 1].split(":")[0])
+    else:
+        stage = Path(args[-1]).parent
+    assert not stage.exists()

@@ -172,8 +172,14 @@ for _ in $(seq 90); do
 done
 curl -sf -o /dev/null "http://127.0.0.1:$E2E_GRAFANA_PORT/api/health" || { echo "Grafana did not come up"; compose logs grafana | tail -20; exit 1; }
 
-step "Checking"
 rc=0
+if [ "$STACK" = vm ]; then
+    step "Checking VictoriaLogs alert expressions directly"
+    python3 "$ROOT/scripts/check_alert_queries.py" --url "http://127.0.0.1:$E2E_LOGS_PORT" \
+        --rules "$E2E_DIR/grafana/alerting/alert-rules.yml" || rc=1
+fi
+
+step "Checking"
 python3 "$ROOT/scripts/e2e/e2e.py" check "$STACK" "$E2E_DIR" || rc=$?
 if [ "$rc" -ne 0 ]; then
     echo; echo "Collector logs (last lines):"

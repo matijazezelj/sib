@@ -7,6 +7,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- `make check-alert-queries` checks active VictoriaLogs alert expressions directly, including queries Grafana may report as healthy with no data. VM end-to-end runs now perform the same check.
+- An opt-in local Docker test checks heartbeat delivery, interruption and recovery on both stacks.
+
+### Fixed
+- Unchanged Docker fleet deployments keep Falco running. The first deployment recreates the sensor once to track its configuration checksum (#107).
+- Fleet deployments respect the inventory's `sib_server` and reject missing or blank destinations (#108).
+- `make update-rules` validates staged rules before replacing live files and checks Docker mounts even when the sensor is restarting (#109).
+- Grafana no longer sends a resolved notification to the heartbeat URL when the metrics backend goes down. Run `make refresh-alerts` to update the contact point (#106).
+
 ---
 
 ## [0.10.4] - 2026-12-12

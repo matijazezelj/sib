@@ -167,6 +167,29 @@ syscall drop rule. The test shortens the evaluation window and notification
 timers. It uses no live contact points or host ports. Verify live routing
 separately before relying on it.
 
+## Checking VictoriaLogs queries
+
+On the VM stack, a rejected LogsQL expression can look like a healthy rule
+with no events in Grafana. Run `make check-alert-queries` on the SIB server
+after provisioning. It needs Python 3 and PyYAML. It reads the generated
+`grafana/provisioning/alerting/alert-rules.yml` and runs each active
+VictoriaLogs expression directly against the [stats API](https://docs.victoriametrics.com/victorialogs/querying/)
+with its rule's time window. A successful empty result passes. Errors print
+the rule UID and query reference and return a nonzero exit code.
+
+The default endpoint is loopback on `VICTORIALOGS_PORT` from `.env` (9428
+by default). For another bind address use
+`make check-alert-queries VICTORIALOGS_URL=http://logs.example:9428`.
+For a separate provisioning directory use
+`python3 scripts/check_alert_queries.py --rules /path/to/alert-rules.yml --url http://logs.example:9428`.
+
+For ongoing checks, schedule this command in a job monitor that alerts on
+failure or missed runs. For example, run it every 15 minutes from the SIB
+checkout. Some rules scan a full day of logs, so adjust the frequency for
+your storage load. No schedule is installed automatically. This check covers
+backend errors. Run `make e2e STACK=vm` to also test the plugin and verify
+that HIB rules fire on matching events.
+
 ## External heartbeat
 
 Grafana can't tell you that Grafana is down. Point an external monitor at it:
@@ -180,7 +203,19 @@ Grafana POSTs to that URL every 5 minutes. Create a push/heartbeat check in
 your external monitor (Uptime Kuma push monitor, Healthchecks.io, ...) with a
 period above 5 minutes, e.g. 10. It alerts when the pings stop: Grafana down,
 alert evaluation stuck, or the metrics store unreachable (the heartbeat
-queries it).
+queries it). Only the heartbeat receiver suppresses resolved notifications.
+Otherwise a monitor that counts every POST as a successful ping could treat
+the start of a metrics outage as a sign of health.
+
+### Local heartbeat test
+
+With Docker Compose, pytest and PyYAML installed, run
+`SIB_TEST_HEARTBEAT=1 python3 -m pytest -s scripts/tests/test_heartbeat_docker.py`.
+Docker may download the default Compose images. The test ignores local `.env`
+version overrides. Each stack uses a private webhook receiver and
+shorter timers. The test checks repeated delivery, stops the disposable
+metrics service, checks for missed pings, then restarts it to confirm recovery.
+The production monitor must run independently of the SIB host.
 
 ## Shared or external Grafana
 

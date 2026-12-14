@@ -11,11 +11,32 @@
 - name: Deploy SIB Fleet Agents
   hosts: fleet
   become: true
+  # Facts come from the "Gather facts" pre_task, after the target is checked,
+  # so a misconfigured run never connects to a host.
+  gather_facts: false
 
   vars:
     deployment_timestamp: "{{ ansible_date_time.iso8601 }}"
 
   pre_tasks:
+    # sib_server comes from the inventory (all.vars in hosts.yml). Without it
+    # every agent would ship to "http://:2801" and fail silently. Abort the
+    # whole run, not just this host, before anything is deployed anywhere.
+    - name: Validate SIB server target
+      tags: always
+      any_errors_fatal: true
+      block:
+        - name: Fail if sib_server is missing or blank
+          ansible.builtin.assert:
+            that:
+              - (sib_server | default('', true) | string | trim | length) > 0
+            fail_msg: >-
+              sib_server is not set for {{ inventory_hostname }}. Set it to the
+              SIB server's IP or hostname under all.vars in
+              ansible/inventory/hosts.yml (see hosts.yml.example). Nothing was
+              deployed.
+            quiet: true
+
     - name: Display deployment info
       ansible.builtin.debug:
         msg: |
@@ -33,6 +54,7 @@
           - hardware
           - network
           - distribution
+          - virtual  # ansible_virtualization_type (LXC detection in the falco role)
       tags: always
 
     - name: Validate mTLS prerequisites

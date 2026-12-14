@@ -38,7 +38,7 @@ help: ## Show this help message
 	@grep -E '^(start|stop|restart|status|uninstall):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(CYAN)Health & Logs:$(RESET)"
-	@grep -E '^(health|doctor|logs|logs-falco|logs-sidekick|logs-storage|logs-grafana|logs-analysis):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
+	@grep -E '^(health|check-alert-queries|doctor|logs|logs-falco|logs-sidekick|logs-storage|logs-grafana|logs-analysis):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(CYAN)Testing & Demo:$(RESET)"
 	@grep -E '^(test-alert|demo|demo-quick|test-rules):.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(GREEN)%-22s$(RESET) %s\n", $$1, $$2}'
@@ -519,6 +519,11 @@ status: ## Show status of all stacks with health indicators
 	@echo ""
 
 # ==================== Health ====================
+
+.PHONY: check-alert-queries
+check-alert-queries: ## Run provisioned VM alert queries directly against VictoriaLogs
+	@port=$$(sed -n 's/^VICTORIALOGS_PORT=//p' .env 2>/dev/null | tail -1 | tr -d '"'); \
+	python3 scripts/check_alert_queries.py --url "$${VICTORIALOGS_URL:-http://127.0.0.1:$${VICTORIALOGS_PORT:-$${port:-9428}}}"
 
 health: ## Quick health check of all services
 	@echo ""

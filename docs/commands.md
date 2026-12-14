@@ -51,6 +51,7 @@ For example `make restart-alerting` or `make shell-falco`.
 |---------|--------------|
 | `make status` | Status of all stacks with health indicators. |
 | `make health` | Quick health check of all services. |
+| `make check-alert-queries` | [Check active VictoriaLogs alert queries](grafana-alerts.md#checking-victorialogs-queries) against the backend (VM stack only). |
 | `make doctor` | Diagnose common problems. |
 | `make ps` | List running SIB containers. |
 | `make info` | Show all endpoints and ports. |
