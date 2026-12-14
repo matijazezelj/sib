@@ -40,7 +40,7 @@ docker run --rm alpine sh -c "apk add --no-cache netcat-openbsd && nc -v google.
 
 ### 5. Privileged Container
 ```bash
-# This may trigger container escape warnings
+# Account Discovery matches whoami before the generic root startup notice.
 docker run --rm --privileged alpine whoami
 ```
 
@@ -101,7 +101,7 @@ After running scenarios:
 | Shell in container | Terminal shell in container | NOTICE |
 | Shadow file access | Critical Shadow File Read | CRITICAL |
 | Package install | Package management process launched | NOTICE |
-| Privileged container | Container Running as Root | NOTICE |
+| Privileged container | Account Discovery | NOTICE |
 | SSH key access | Read SSH Private Key | WARNING |
 | AWS credentials | Read AWS Credentials File | WARNING |
 | Crontab modification | Crontab Modified | WARNING |

@@ -172,7 +172,7 @@ docker exec sib-analysis python analyzer.py --dry-run --limit 1
 curl -X POST http://localhost:5000/api/analyze \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"rule": "Read sensitive file", "alert": "user=root file=/etc/shadow"}'
+  -d '{"rule": "Critical Shadow File Read", "alert": "user=root file=/etc/shadow"}'
 ```
 
 ### Caching
@@ -205,13 +205,13 @@ Analysis runs on demand, from the Grafana link, the API or the CLI.
 
 **Original Alert:**
 ```
-Read sensitive file untrusted: user=jsmith file=/etc/shadow
+Critical Shadow File Read: user=jsmith file=/etc/shadow
 process=cat container=a1b2c3d4e5f6 image=nginx:latest
 ```
 
 **Obfuscated (sent to LLM):**
 ```
-Read sensitive file untrusted: user=[USER-1] file=/etc/shadow
+Critical Shadow File Read: user=[USER-1] file=/etc/shadow
 process=cat container=[CONTAINER-1] image=nginx:latest
 ```
 

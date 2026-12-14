@@ -110,7 +110,8 @@ base rules first. Both then load SIB's custom rules.
 - With the custom pack enabled, the base sensitive-file checks defer shadow reads to
   *Critical Shadow File Read*. Host `sshd` at `/usr/sbin/sshd` keeps the previous
   behavior of each stack. The bundled server warning can still match it. The fleet
-  base rules can pass it on to the critical rule. The host sudo exception below still applies.
+  base rules can pass it on to the critical rule. Other SSH executable paths and
+  processes such as `sshd-session` can trigger Critical. The host sudo exception below still applies.
 - *Container Running as Root* comes last in the custom pack. A more specific process
   rule such as *Password File Modified* can win for PID 1. Starting a process and
   opening a file are separate events and can each produce an alert.
