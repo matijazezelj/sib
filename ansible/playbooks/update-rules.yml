@@ -23,6 +23,8 @@
           docker ps -aq --filter 'name=^sib-falco$'
         fi
       register: falco_container
+      # An explicitly native host may have the Docker CLI but no daemon.
+      failed_when: falco_container.rc != 0 and deployment_strategy | default('auto') != 'native'
       changed_when: false
       check_mode: false
       tags: always

@@ -1,8 +1,10 @@
 """Run SIB's provisioned VictoriaLogs stats expressions outside the Grafana plugin."""
 
 import argparse
+import http.client
 import json
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -45,7 +47,14 @@ def check(url, queries):
                     or result["data"].get("resultType") != "vector"
                     or not isinstance(result["data"].get("result"), list)):
                 raise ValueError("unexpected stats response")
-        except (OSError, ValueError) as error:
+        except urllib.error.HTTPError as error:
+            try:
+                detail = error.read(300).decode(errors="replace").strip()
+            except (OSError, http.client.HTTPException):
+                detail = ""
+            print(f"FAIL {name} ({error}) {detail}", file=sys.stderr)
+            failures += 1
+        except (OSError, ValueError, http.client.HTTPException) as error:
             print(f"FAIL {name} ({error})", file=sys.stderr)
             failures += 1
     print(f"VictoriaLogs checked {len(queries)} expressions, {failures} failed")

@@ -432,7 +432,7 @@ exit 1
     validator.chmod(0o755)
     (root / "bin/docker").write_text("""#!/bin/sh
 case "$1" in
-  ps) if [ -f "$STUB_DIR/docker" ]; then echo test-id; fi ;;
+  ps) if [ -f "$STUB_DIR/docker" ]; then echo test-id; else exit 1; fi ;;
   inspect) cat "$STUB_DIR/docker" ;;
   run) exec falco "$@" ;;
   *) exit 88 ;;
@@ -446,7 +446,8 @@ esac
     pb = root / "update.yml"
     pb.write_text(yaml.safe_dump(plays, sort_keys=False))
     result = host.playbook(pb, args=["--tags", "deploy"], rules_source=str(source),
-                           falco_rules_dir=str(live), falco_custom_rules=["one.yaml", "two.yaml"])
+                           deployment_strategy=runtime, falco_rules_dir=str(live),
+                           falco_custom_rules=["one.yaml", "two.yaml"])
     assert result.returncode != 0
     assert (live / "one.yaml").read_text() == "original"
     assert not (live / "two.yaml").exists()

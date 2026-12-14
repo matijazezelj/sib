@@ -405,11 +405,13 @@ This pushes custom rules from `detection/config/rules/` to all fleet hosts.
 
 The playbook stages all files in `falco_custom_rules` (default `custom_rules.yaml`)
 in a temporary directory on each host. It checks them together with Falco's
-`falco_rules.yaml`. Docker hosts run the installed image with networking disabled
-for validation. Native hosts use their local Falco binary. If validation fails,
+`falco_rules.yaml`. Docker hosts use the installed image's base configuration with networking
+disabled for syntax validation. Test custom plugin settings separately. Native hosts use their local Falco binary. If validation fails,
 the live files stay in place. After validation the playbook copies the files
 one at a time and restarts Falco when they change. A copy failure can leave a
-partial update. Correct the failure and rerun the playbook.
+partial update. Correct the failure and rerun the playbook. With Ansible,
+`--tags validate` checks the candidate files without installing them.
+Skipping the validation tag also skips installation.
 
 Docker deployments now label the sensor with a checksum of its configuration.
 The first deployment after upgrading replaces the previous container once.

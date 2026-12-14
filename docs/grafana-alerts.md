@@ -211,7 +211,8 @@ the start of a metrics outage as a sign of health.
 
 With Docker Compose, pytest and PyYAML installed, run
 `SIB_TEST_HEARTBEAT=1 python3 -m pytest -s scripts/tests/test_heartbeat_docker.py`.
-Docker may download images. Each stack uses a private webhook receiver and
+Docker may download the default Compose images. The test ignores local `.env`
+version overrides. Each stack uses a private webhook receiver and
 shorter timers. The test checks repeated delivery, stops the disposable
 metrics service, checks for missed pings, then restarts it to confirm recovery.
 The production monitor must run independently of the SIB host.

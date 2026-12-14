@@ -1,8 +1,10 @@
 """Offline regression tests for the VictoriaLogs check."""
 
+import http.client
 import importlib.util
 import io
 import sys
+import urllib.error
 import urllib.parse
 from pathlib import Path
 from unittest.mock import patch
@@ -36,7 +38,8 @@ def test_quiet_is_success():
     assert urllib.parse.parse_qs(body) == {b"query": [b"_time:60s * | stats count()"]}
 
 
-@pytest.mark.parametrize("error", [TimeoutError(), b'{"status":"error"}', b'{"status":"success"}', b""])
+@pytest.mark.parametrize("error", [TimeoutError(), http.client.IncompleteRead(b""),
+                                   b'{"status":"error"}', b'{"status":"success"}', b""])
 def test_error_names_rule_and_keeps_checking(error, capsys):
     first = io.BytesIO(error) if isinstance(error, bytes) else error
     with patch("urllib.request.urlopen", side_effect=[first, io.BytesIO(QUIET)]) as request:
@@ -58,3 +61,11 @@ def test_untyped_datasource_is_not_silently_skipped():
     del doc["groups"][0]["rules"][0]["data"][0]["model"]["datasource"]
     with pytest.raises(ValueError, match="sib-falco-drops/A has no datasource type"):
         list(checker.expressions(doc))
+
+
+def test_http_rejection_includes_bounded_diagnostic(capsys):
+    error = urllib.error.HTTPError("http://logs", 422, "invalid", {}, io.BytesIO(b"parse error" + b"x" * 500))
+    with patch("urllib.request.urlopen", side_effect=error):
+        assert checker.check("http://logs", [("broken/B", "bad")]) == 1
+    message = capsys.readouterr().err
+    assert "broken/B" in message and "parse error" in message and len(message) < 400
