@@ -101,6 +101,31 @@ Add rules to `detection/config/rules/custom_rules.yaml`, for example:
 
 Add a `mitre_<tactic>` tag so the event shows on the MITRE dashboard. Validate with `make test-rules`, then push the rules to fleet hosts with `make update-rules`. `examples/rules/` has more examples (`aws.yaml`, `k8s.yaml`, `web.yaml`), and [Sigma Rules](sigma-rules.md) covers converting community Sigma rules.
 
+## Which rule wins
+
+Falco reports the first matching rule for each event. It does not sort by severity.
+The server loads the bundled base rules first. Fleet sensors load Falco's packaged
+base rules first. Both then load SIB's custom rules.
+
+- With the custom pack enabled, the base sensitive-file checks defer shadow reads to
+  *Critical Shadow File Read*. Host `sshd` at `/usr/sbin/sshd` keeps the previous
+  behavior of each stack. The bundled server warning can still match it. The fleet
+  base rules can pass it on to the critical rule. The host sudo exception below still applies.
+- *Container Running as Root* comes last in the custom pack. A more specific process
+  rule such as *Password File Modified* can win for PID 1. Starting a process and
+  opening a file are separate events and can each produce an alert.
+- Keep the server's `falco_rules.yaml` and `custom_rules.yaml` together when upgrading.
+  The custom pack uses the `user_known_read_sensitive_files_activities` macro supplied
+  by the updated server base and by Falco 0.45.2 on the fleet. Run `make test-rules`
+  before `make restart-detection`. For fleet rollout, start with `make update-rules LIMIT=<host>`.
+
+To reproduce the priority checks, use a disposable Ubuntu VM with stock Falco
+0.45.2, no running sensor and no notification outputs. As root in that VM run
+`python3 scripts/tests/rule_order_vm.py --disposable-vm detection/config/rules`.
+The script substitutes a dummy file in temporary copies of the rules and uses a
+PID namespace with a simulated container marker. It checks the exact sequence of
+local alerts for both stacks.
+
 ## Tuning already in the bundled rules
 
 The bundled rules treat the following activity separately to reduce routine alerts.

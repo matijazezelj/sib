@@ -9,6 +9,16 @@
 # Critical Shadow Access
 # ---------------------------------------------
 
+# The base rules load first on both server and fleet. Defer shadow reads
+# to the critical rule below, except for the host sshd authentication path
+# which keeps its existing base-rule handling.
+- macro: user_known_read_sensitive_files_activities
+  condition: >
+    or (fd.name = "/etc/shadow" and
+        not (container.id = host and proc.name = sshd and proc.exepath = /usr/sbin/sshd))
+  override:
+    condition: append
+
 # Only the host sudo executable itself performs the authentication lookup.
 # Commands run through sudo are separate processes and still match.
 - rule: Critical Shadow File Read
@@ -79,21 +89,6 @@
      container_name=%container.name image=%container.image.repository)
   priority: CRITICAL
   tags: [container, escape, mitre_privilege_escalation, T1611]
-
-- rule: Container Running as Root
-  desc: Detects a container's initial process starting as root
-  condition: >
-    spawned_process and
-    container and
-    user.uid = 0 and
-    proc.vpid = 1 and
-    not proc.name in (init, systemd, containerd, dockerd, runc)
-  output: >
-    Container process running as root 
-    (user=%user.name command=%proc.cmdline container_id=%container.id 
-     container_name=%container.name image=%container.image.repository)
-  priority: NOTICE
-  tags: [container, root, mitre_privilege_escalation]
 
 # ---------------------------------------------
 # Suspicious Network Activity
@@ -951,3 +946,20 @@
     (user=%user.name command=%proc.cmdline container_id=%container.id)
   priority: NOTICE
   tags: [collection, screen_capture, mitre_collection, T1113]
+
+# First match wins. Keep the generic container startup notice after the
+# specific process rules, including File Deletion in Bulk.
+- rule: Container Running as Root
+  desc: Detects a container's initial process starting as root
+  condition: >
+    spawned_process and
+    container and
+    user.uid = 0 and
+    proc.vpid = 1 and
+    not proc.name in (init, systemd, containerd, dockerd, runc)
+  output: >
+    Container process running as root
+    (user=%user.name command=%proc.cmdline container_id=%container.id
+     container_name=%container.name image=%container.image.repository)
+  priority: NOTICE
+  tags: [container, root, mitre_privilege_escalation]

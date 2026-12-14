@@ -55,6 +55,11 @@
      proc.name = wazuh-modulesd and
      fd.name in (/etc/shadow, /etc/sudoers))
 
+# Same extension point as the packaged Falco rules used on fleet hosts.
+# Preserve local overrides of the original SIB macro.
+- macro: user_known_read_sensitive_files_activities
+  condition: (user_known_read_sensitive_activities)
+
 # Sensitive file directories
 - macro: sensitive_dirs
   condition: >
@@ -128,7 +133,7 @@
     open_read and
     fd.name in (sensitive_files) and
     not proc.name in (sudo, su, passwd, shadow) and
-    not user_known_read_sensitive_activities
+    not user_known_read_sensitive_files_activities
   output: >
     Sensitive file opened for reading 
     (user=%user.name user_uid=%user.uid command=%proc.cmdline 

@@ -19,7 +19,7 @@ docker run --rm -it alpine sh
 
 ### 2. Sensitive File Access
 ```bash
-# This should trigger: "Read sensitive file"
+# This should trigger: "Critical Shadow File Read"
 docker run --rm alpine cat /etc/shadow
 ```
 
@@ -99,7 +99,7 @@ After running scenarios:
 | Scenario | Expected Rule | Priority |
 |----------|--------------|----------|
 | Shell in container | Terminal shell in container | NOTICE |
-| Shadow file access | Read sensitive file untrusted | WARNING |
+| Shadow file access | Critical Shadow File Read | CRITICAL |
 | Package install | Package management process launched | NOTICE |
 | Privileged container | Container Running as Root | NOTICE |
 | SSH key access | Read SSH Private Key | WARNING |
