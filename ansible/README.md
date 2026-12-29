@@ -82,6 +82,8 @@ make fleet-health
 | `make fleet-certs` | Push mTLS certificates without a full redeploy |
 | `make fleet-health` | Check health of all fleet agents |
 | `make fleet-docker-check` | Check if Docker is installed, install if missing |
+| `make fleet-ssh-setup` | Create the fleet's own SSH key |
+| `make fleet-trust` | Show the hosts' SSH keys and trust them after you confirm |
 | `make fleet-ping` | Test SSH connectivity to fleet hosts |
 | `make fleet-shell` | Open shell in Ansible container for manual commands |
 | `make remove-fleet` | Remove agents from fleet (asks for confirmation, see [Removing Agents](#removing-agents)) |
@@ -111,23 +113,27 @@ make deploy-fleet ARGS="-vvv"
 
 ## SSH Key Setup
 
-The Ansible container mounts your `~/.ssh` directory. Make sure:
+The Ansible container sees only `ansible/ssh`, not your `~/.ssh`. Git ignores what you put there.
 
-1. Your SSH keys are in `~/.ssh/`
-2. Target hosts have your public key in `~/.ssh/authorized_keys`
-3. Keys have correct permissions (`chmod 600 ~/.ssh/id_*`)
+```bash
+make fleet-ssh-setup   # creates ansible/ssh/id_ed25519 and prints its public part
+# add that line to ~/.ssh/authorized_keys of the deployment user on every host
+make fleet-trust       # shows the hosts' keys, and saves them after you confirm
+```
+
+SIB connects only to hosts whose key is in `ansible/ssh/known_hosts`. Before you type `yes`, compare the fingerprints with those on the host's own console. If a host's key changes later, the connection is refused.
+
+To use another key, copy it into `ansible/ssh` (links don't work there) and set `ansible_ssh_private_key_file: ~/.ssh/<name>` in the inventory. Inside the container, `~/.ssh` is `ansible/ssh`.
 
 ### Using SSH Agent
 
-If you use ssh-agent, it's automatically forwarded to the container:
+For a key with a passphrase or on a security key, give the container your agent for one command:
 
 ```bash
-# Add your key to agent
-ssh-add ~/.ssh/id_rsa
-
-# Then run fleet commands
-make deploy-fleet
+FLEET_SSH_AGENT=1 make deploy-fleet
 ```
+
+While it runs, the container can use every key in that agent, so this is off by default. It isn't passed on to the fleet hosts.
 
 ### Password Authentication (Not Recommended)
 

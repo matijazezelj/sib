@@ -72,7 +72,7 @@ all:
   vars:
     sib_server: 192.168.1.100  # REQUIRED: Your SIB server IP
     ansible_user: ubuntu
-    ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    ansible_ssh_private_key_file: ~/.ssh/id_ed25519  # ansible/ssh/id_ed25519, see the next step
     
   children:
     fleet:
@@ -90,7 +90,17 @@ all:
 
 > **Important:** Place `ansible_become: true` under `fleet.vars`, **not** at the top-level `all.vars`. Ansible runs some tasks locally (inside the Ansible container), and setting `become` globally would cause those tasks to fail with "sudo: not found".
 
-### 2. Enable Remote Access on SIB Server
+### 2. Set Up SSH
+
+```bash
+make fleet-ssh-setup   # creates a key for the fleet and prints its public part
+# add that line to ~/.ssh/authorized_keys of the deployment user on every host
+make fleet-trust       # shows the hosts' keys, and saves them after you confirm
+```
+
+SIB never uses your own `~/.ssh` or SSH agent, and connects only to hosts whose key you confirmed. Compare the fingerprints with those on each host's console. Details: [ansible/README.md](https://github.com/matijazezelj/sib/blob/main/ansible/README.md#ssh-key-setup).
+
+### 3. Enable Remote Access on SIB Server
 
 Fleet agents need to reach the storage endpoints and Falcosidekick on the SIB server. By default, both only listen on localhost.
 
@@ -109,13 +119,13 @@ SIDEKICK_BIND_ADDR=0.0.0.0
 
 and apply it with `make install-alerting`. Restrict the exposed ports with a [firewall](#firewall-configuration), and use [mTLS](#enable-mtls-for-encrypted-fleet-communication) on port 2801.
 
-### 3. Test Connectivity
+### 4. Test Connectivity
 
 ```bash
 make fleet-ping
 ```
 
-### 4. Deploy to Fleet
+### 5. Deploy to Fleet
 
 ```bash
 # Deploy to all hosts (auto: Docker, installed if missing)
@@ -140,6 +150,8 @@ make deploy-fleet ARGS="-e deployment_strategy=docker"
 | `make fleet-certs` | Push mTLS certificates to fleet hosts without a full redeploy |
 | `make fleet-health` | Check health of all agents |
 | `make fleet-docker-check` | Check/install Docker on fleet hosts |
+| `make fleet-ssh-setup` | Create the fleet's own SSH key |
+| `make fleet-trust` | Show the hosts' SSH keys and trust them after you confirm |
 | `make fleet-ping` | Test SSH connectivity |
 | `make fleet-shell` | Open shell in Ansible container |
 | `make remove-fleet` | Remove agents from fleet (asks for confirmation) |
@@ -440,10 +452,10 @@ Checks:
 
 ```bash
 # Test SSH manually
-ssh -i ~/.ssh/id_rsa user@remote-host
+ssh -i ansible/ssh/id_ed25519 -o UserKnownHostsFile=ansible/ssh/known_hosts user@remote-host
 
-# Check SSH key permissions
-chmod 600 ~/.ssh/id_rsa
+# "Host key verification failed": the host is new, or its key changed
+make fleet-trust
 
 # Test via Ansible
 make fleet-ping

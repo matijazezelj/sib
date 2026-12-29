@@ -4,8 +4,8 @@ services:
       context: .
       dockerfile: Dockerfile
     image: sib-ansible:${SIB_ANSIBLE_VERSION:-local}
-    # Mounts ~/.ssh and the SSH agent socket, which must not be relabeled:
-    # opt out of SELinux separation (Podman/RHEL) instead of using :z.
+    # Mounts SSH keys, which must not be relabeled: opt out of SELinux
+    # separation (Podman/RHEL) instead of using :z.
     security_opt:
       - label=disable
     volumes:
@@ -15,13 +15,16 @@ services:
       - ../detection/config:/detection-config:ro
       # Mount certificates for mTLS distribution
       - ../certs:/certs:ro
-      # Mount SSH keys from host (ansible user is uid 1000)
-      - ~/.ssh:/home/ansible/.ssh:ro
-      # Mount SSH agent socket (for macOS/Linux)
-      - ${SSH_AUTH_SOCK:-/dev/null}:/ssh-agent
+      # Only the fleet's own key and known_hosts (make fleet-ssh-setup), never
+      # your ~/.ssh. The ansible user is uid 1000.
+      - type: bind
+        source: ./ssh
+        target: /home/ansible/.ssh
+        read_only: true
+        bind:
+          create_host_path: false
     environment:
-      - SSH_AUTH_SOCK=/ssh-agent
-      - ANSIBLE_HOST_KEY_CHECKING=false
+      - ANSIBLE_HOST_KEY_CHECKING=true
       - ANSIBLE_FORCE_COLOR=true
     working_dir: /ansible
     network_mode: host

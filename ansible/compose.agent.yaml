@@ -1,0 +1,8 @@
+# Only with FLEET_SSH_AGENT=1: lets the Ansible container use your SSH agent,
+# and with it every key the agent holds, for as long as the command runs.
+services:
+  ansible:
+    volumes:
+      - ${SSH_AUTH_SOCK:?No SSH agent is running}:/ssh-agent
+    environment:
+      - SSH_AUTH_SOCK=/ssh-agent

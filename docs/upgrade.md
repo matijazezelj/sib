@@ -44,6 +44,14 @@ nav_order: 9
 
 ## Version-specific notes
 
+### Unreleased
+
+- **Fleet deployment over SSH needs a one-time setup.** SIB no longer mounts your `~/.ssh` or uses your SSH agent, and connects only to hosts it knows. Until this is done, the fleet commands stop with instructions. The agents already on your hosts keep running.
+  1. `make fleet-ssh-setup`, then add the printed line to `authorized_keys` on the hosts. Or copy the key you use now into `ansible/ssh`.
+  2. Set `ansible_ssh_private_key_file` in `ansible/inventory/hosts.yml` to `~/.ssh/<name of the key>`. In the container, `~/.ssh` is `ansible/ssh`.
+  3. `make fleet-trust`, and compare the fingerprints with the hosts' own.
+  4. `make fleet-ping`
+
 ### 0.11.0
 
 - If you maintain a local `custom_rules.yaml`, merge the [sudo and Ansible tuning](detection.md#tuning-already-in-the-bundled-rules) before deploying. Run `make test-rules` to check the local packs. On existing fleet hosts use `make update-rules LIMIT=<host>` to validate and install the new rules.

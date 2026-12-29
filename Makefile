@@ -988,47 +988,58 @@ test-alert-mtls: ## Send test alert via mTLS
 
 # ==================== Fleet Management (Ansible) ====================
 
-# Ansible runs in Docker - no local installation needed
-ANSIBLE_RUN := docker compose -f ansible/compose.yaml run --rm ansible
+# Ansible runs in Docker - no local installation needed.
+# FLEET_SSH_AGENT=1 also gives it your SSH agent. Off by default.
+ANSIBLE_COMPOSE := docker compose -f ansible/compose.yaml $(if $(filter 1,$(FLEET_SSH_AGENT)),-f ansible/compose.agent.yaml)
+ANSIBLE_RUN := $(ANSIBLE_COMPOSE) run --rm ansible
 ANSIBLE_LIMIT := $(if $(LIMIT),--limit $(LIMIT),)
 ANSIBLE_ARGS := $(if $(ARGS),$(ARGS),)
 
 fleet-build: ## Build Ansible Docker image for fleet management
 	@echo "$(CYAN)🔨 Building Ansible container...$(RESET)"
-	@docker compose -f ansible/compose.yaml build
+	@$(ANSIBLE_COMPOSE) build
 	@echo "$(GREEN)✓ Ansible container ready$(RESET)"
 
-deploy-fleet: ## Deploy Falco + collectors to fleet hosts, then refresh alerts (LIMIT=host to target specific)
+fleet-ssh-setup: ## Create the fleet's own SSH key in ansible/ssh (your ~/.ssh is never used)
+	@scripts/fleet-ssh.sh setup
+
+fleet-trust: ## Show the SSH host keys of the fleet and trust them once you confirm
+	@ANSIBLE_COMPOSE="$(ANSIBLE_COMPOSE)" scripts/fleet-ssh.sh trust
+
+fleet-ssh-check:
+	@scripts/fleet-ssh.sh check
+
+deploy-fleet: fleet-ssh-check ## Deploy Falco + collectors to fleet hosts, then refresh alerts (LIMIT=host to target specific)
 	@if [ ! -f ansible/inventory/hosts.yml ]; then \
 		echo "$(RED)✗ No inventory found at ansible/inventory/hosts.yml$(RESET)"; \
 		echo "$(YELLOW)  Copy the example: cp ansible/inventory/hosts.yml.example ansible/inventory/hosts.yml$(RESET)"; \
 		echo "$(YELLOW)  Then edit it with your hosts.$(RESET)"; \
 		exit 1; \
 	fi
-	@docker compose -f ansible/compose.yaml build -q 2>/dev/null || true
+	@$(ANSIBLE_COMPOSE) build -q 2>/dev/null || true
 	@echo "$(CYAN)🚀 Deploying SIB agents to fleet...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/deploy-fleet.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 	@$(MAKE) --no-print-directory refresh-alerts
 	@echo ""
 	@echo "$(GREEN)✓ Fleet deployment complete$(RESET)"
 
-update-rules: ## Push updated Falco rules to fleet hosts
+update-rules: fleet-ssh-check ## Push updated Falco rules to fleet hosts
 	@echo "$(CYAN)📤 Pushing rules to fleet...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/update-rules.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 
-fleet-certs: ## Push mTLS certificates to fleet hosts without a full redeploy
+fleet-certs: fleet-ssh-check ## Push mTLS certificates to fleet hosts without a full redeploy
 	@echo "$(CYAN)🔐 Deploying certificates to fleet...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/deploy-certs.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 
-fleet-health: ## Check health of all fleet agents
+fleet-health: fleet-ssh-check ## Check health of all fleet agents
 	@echo "$(CYAN)🏥 Checking fleet health...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/health-check.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 
-fleet-docker-check: ## Check Docker on fleet, install if missing (ARGS="-e auto_install=false" for check only)
+fleet-docker-check: fleet-ssh-check ## Check Docker on fleet, install if missing (ARGS="-e auto_install=false" for check only)
 	@echo "$(CYAN)🐳 Checking Docker on fleet...$(RESET)"
 	@$(ANSIBLE_RUN) -i inventory/hosts.yml playbooks/docker-check.yml $(ANSIBLE_LIMIT) $(ANSIBLE_ARGS)
 
-remove-fleet: ## Remove SIB agents from fleet hosts (asks first; CONFIRM=yes skips the prompt)
+remove-fleet: fleet-ssh-check ## Remove SIB agents from fleet hosts (asks first; CONFIRM=yes skips the prompt)
 	@echo "$(YELLOW)⚠️  This will remove SIB agents (Falco, Alloy, vmagent, node-exporter, Vector) from $(if $(LIMIT),$(LIMIT),EVERY host in ansible/inventory/hosts.yml)$(RESET)"
 	@if [ "$(CONFIRM)" != "yes" ]; then \
 		read -p "Continue? [y/N] " confirm; \
@@ -1038,9 +1049,9 @@ remove-fleet: ## Remove SIB agents from fleet hosts (asks first; CONFIRM=yes ski
 	@echo "$(YELLOW)! Removed hosts stay expected by the Falco liveness alert until you delete them from$(RESET)"
 	@echo "$(YELLOW)  ansible/inventory/hosts.yml (or set sib_expected: false) and run make refresh-alerts$(RESET)"
 
-fleet-shell: ## Open shell in Ansible container for manual commands
-	@docker compose -f ansible/compose.yaml run --rm --entrypoint /bin/bash ansible
+fleet-shell: fleet-ssh-check ## Open shell in Ansible container for manual commands
+	@$(ANSIBLE_COMPOSE) run --rm --entrypoint /bin/bash ansible
 
-fleet-ping: ## Test SSH connectivity to all fleet hosts
-	@docker compose -f ansible/compose.yaml run --rm --entrypoint ansible ansible \
+fleet-ping: fleet-ssh-check ## Test SSH connectivity to all fleet hosts
+	@$(ANSIBLE_COMPOSE) run --rm --entrypoint ansible ansible \
 		-i inventory/hosts.yml fleet -m ping
