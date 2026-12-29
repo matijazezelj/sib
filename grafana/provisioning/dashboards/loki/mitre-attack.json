@@ -90,8 +90,8 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "count_over_time({source=\"syscall\", hostname=~\"$hostname\"} [1m])",
-          "queryType": "instant",
+          "expr": "sum(count_over_time({source=\"syscall\", hostname=~\"$hostname\"} [$__interval]))",
+          "queryType": "range",
           "refId": "A"
         }
       ],
@@ -1171,7 +1171,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} |~ \"mitre_execution|shell.*spawn\" | label_format tactic=\"Execution\" [$__interval]))",
+          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_execution.*\"} | label_format tactic=\"Execution\" [$__interval]))",
           "legendFormat": "Execution",
           "refId": "A"
         },
@@ -1180,7 +1180,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} |~ \"mitre_credential_access|shadow|passwd\" | label_format tactic=\"Credential Access\" [$__interval]))",
+          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_credential_access.*\"} | label_format tactic=\"Credential Access\" [$__interval]))",
           "legendFormat": "Credential Access",
           "refId": "B"
         },
@@ -1189,7 +1189,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} |~ \"mitre_persistence|cron|systemd\" | label_format tactic=\"Persistence\" [$__interval]))",
+          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_persistence.*\"} | label_format tactic=\"Persistence\" [$__interval]))",
           "legendFormat": "Persistence",
           "refId": "C"
         },
@@ -1198,7 +1198,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} |~ \"mitre_impact|crypto.*miner\" | label_format tactic=\"Impact\" [$__interval]))",
+          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_impact.*\"} | label_format tactic=\"Impact\" [$__interval]))",
           "legendFormat": "Impact",
           "refId": "D"
         },
@@ -1207,7 +1207,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} |~ \"mitre_privilege_escalation|privileged\" | label_format tactic=\"Privilege Escalation\" [$__interval]))",
+          "expr": "sum by (tactic) (count_over_time({source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_privilege_escalation.*\"} | label_format tactic=\"Privilege Escalation\" [$__interval]))",
           "legendFormat": "Privilege Escalation",
           "refId": "E"
         }
@@ -1509,7 +1509,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{source=\"syscall\", hostname=~\"$hostname\"} |= \"\"",
+          "expr": "{source=\"syscall\", hostname=~\"$hostname\", tags=~\".*mitre_.*\"}",
           "refId": "A"
         }
       ],
