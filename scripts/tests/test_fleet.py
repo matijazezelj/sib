@@ -468,8 +468,11 @@ def test_alloy_container_can_read_the_journal():
     block, = [t for t in load(ANSIBLE / "roles/alloy/tasks/main.yml") if t["name"] == "Deploy Alloy via Docker"]
     run, = [t["community.docker.docker_container"] for t in block["block"] if t["name"] == "Run Alloy container"]
     compose = load(REPO / "collectors/compose-grafana.yaml")["services"]["alloy"]
-    for volumes, command in ((run["volumes"], run["command"]), (" ".join(compose["volumes"]), compose["command"])):
-        assert "/etc/machine-id:/etc/machine-id:ro" in volumes
+    machine_id, = [v for v in compose["volumes"] if isinstance(v, dict)]
+    assert machine_id == {"type": "bind", "source": "/etc/machine-id", "target": "/etc/machine-id", "read_only": True,
+                          "bind": {"create_host_path": False}}     # Docker must not create a folder of that name on the host
+    assert "/etc/machine-id:/etc/machine-id:ro" in run["volumes"] and "alloy_machine_id.stat.isreg" in run["volumes"]
+    for volumes, command in ((run["volumes"], run["command"]), (" ".join(v for v in compose["volumes"] if isinstance(v, str)), compose["command"])):
         assert "/run/log/journal:/run/log/journal:ro" in volumes
         assert "alloy-data:/var/lib/alloy/data" in volumes      # positions survive a new container
         assert "--storage.path=/var/lib/alloy/data" in command
