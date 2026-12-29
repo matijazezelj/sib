@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Host Risk Assessment on the Grafana stack showed `NaN` instead of a score for a host without events of every severity. Such a host now counts as 0 for the missing ones.
 - Event totals on the Grafana stack (Loki) were many times too high on Security Overview, Fleet Overview and Host Risk Scores, and the risk score with them. The tiles and pie charts added up a running total at every step of the time range. They now ask Loki for the total once, like the VictoriaLogs dashboards already did. *Top Detection Rules* now shows eight rules, as intended. Expect lower numbers and risk scores after the update.
 - Falco rule priority (#112). Ordinary shadow reads now reach the critical rule on both server and fleet. Specific process alerts take precedence over the generic root container startup notice. First-match reporting and host sudo tuning remain in place.
 
