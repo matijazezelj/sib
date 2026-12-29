@@ -25,6 +25,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "count(count by (host) (count_over_time({collector=\"alloy\", host=~\"$host\"} [$__range])))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -75,6 +76,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({collector=\"alloy\", host=~\"$host\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -100,6 +102,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({source=\"syscall\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
