@@ -332,7 +332,7 @@ Data labeling convention:
 - **Logs** (VictoriaLogs): tagged with `hostname` field (set by Vector transform)
 - **Falco events**: tagged with `hostname` field (set by Falcosidekick)
 
-On the Grafana stack, Alloy ships the systemd journal and Docker logs (not the `/var/log` files), labelled `host`.
+On the Grafana stack, Alloy ships the systemd journal and Docker logs (not the `/var/log` files), labelled `host`. After an interruption it continues where it stopped, and sends journal entries of up to 7 hours ago.
 
 ---
 

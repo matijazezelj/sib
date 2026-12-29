@@ -17,6 +17,9 @@ services:
     volumes:
       - ./config/config.alloy:/etc/alloy/config.alloy:ro,z
       - /var/log:/var/log:ro
+      # The journal is stored under the machine ID, in /var/log or /run/log
+      - /etc/machine-id:/etc/machine-id:ro
+      - /run/log/journal:/run/log/journal:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
       # For system metrics

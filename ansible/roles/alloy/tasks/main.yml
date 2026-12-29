@@ -85,6 +85,14 @@
       when: mtls_enabled | default(false) | bool
       tags: alloy
 
+    # journald keeps its files in a folder named after the machine ID. Without
+    # the host's ID the container finds no journal and sends nothing, silently.
+    - name: Look up the machine ID
+      ansible.builtin.stat:
+        path: /etc/machine-id
+      register: alloy_machine_id
+      tags: alloy
+
     - name: Run Alloy container
       community.docker.docker_container:
         name: sib-alloy
@@ -97,7 +105,10 @@
           - label=disable
         network_mode: host
         pid_mode: host
-        volumes: "{{ alloy_volumes }}"
+        volumes: >-
+          {{ alloy_volumes + ['sib-alloy-data:/var/lib/alloy/data']
+             + (['/etc/machine-id:/etc/machine-id:ro', '/run/log/journal:/run/log/journal:ro']
+                if alloy_machine_id.stat.isreg | default(false) else []) }}
         env:
           HOST_ROOT: /host
           HOST_PROC: /host/proc
@@ -105,7 +116,8 @@
         command:
           - run
           - /etc/alloy/config.alloy
-          - --storage.path=/tmp/alloy
+          # On a volume, so that a new container continues where the old one stopped.
+          - --storage.path=/var/lib/alloy/data
           - --server.http.listen-addr=127.0.0.1:12345
       tags: alloy
 

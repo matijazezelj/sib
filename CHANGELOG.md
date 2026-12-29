@@ -16,6 +16,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- Alloy in a container never sent the systemd journal: it lacked the host's `/etc/machine-id` and found no journal, without an error. This affects fleet hosts deployed with Docker and `collectors/compose-grafana.yaml`. After the update such hosts also send system logs, so expect more log volume.
+- Alloy on a Docker fleet host kept its log positions inside the container. They are now on the volume `sib-alloy-data`, so a redeployment no longer repeats or skips lines.
 - *Events by MITRE Tactic Over Time* on the Grafana stack searched the alert's text for the tactic, which is only in its tags, so it missed most events. *MITRE-Tagged Events* listed all events, and *Last Event* was empty unless something happened in the last minute.
 - Three false critical alerts, each excepted by its exact command: a container health check that asks a local port for `200 OK` through `/dev/tcp` (*Reverse Shell Spawned*), dpkg removing its own `tmp.ci` folder (*File Deletion in Bulk*), and the kernel looking up a binary format with `modprobe` (*Kernel Module Loading*). Anything added to these commands still alerts.
 - Host Risk Assessment on the Grafana stack showed `NaN` instead of a score for a host without events of every severity. Such a host now counts as 0 for the missing ones.

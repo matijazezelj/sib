@@ -461,3 +461,15 @@ esac
     else:
         stage = Path(args[-1]).parent
     assert not stage.exists()
+
+
+def test_alloy_container_can_read_the_journal():
+    """journald's files are found by the host's machine ID. Without it Alloy sends nothing, and reports no error."""
+    block, = [t for t in load(ANSIBLE / "roles/alloy/tasks/main.yml") if t["name"] == "Deploy Alloy via Docker"]
+    run, = [t["community.docker.docker_container"] for t in block["block"] if t["name"] == "Run Alloy container"]
+    compose = load(REPO / "collectors/compose-grafana.yaml")["services"]["alloy"]
+    for volumes, command in ((run["volumes"], run["command"]), (" ".join(compose["volumes"]), compose["command"])):
+        assert "/etc/machine-id:/etc/machine-id:ro" in volumes
+        assert "/run/log/journal:/run/log/journal:ro" in volumes
+        assert "alloy-data:/var/lib/alloy/data" in volumes      # positions survive a new container
+        assert "--storage.path=/var/lib/alloy/data" in command
