@@ -56,6 +56,26 @@ def test_dashboard_uses_only_its_stack(path):
     assert STACKS[path.parent.name] in found or path.name.startswith("fleet-overview"), f"{path.name} has no logs panels"
 
 
+@pytest.mark.parametrize("path", sorted((DASH / "loki").glob("*.json")), ids=lambda p: p.name)
+def test_loki_totals_are_instant(path):
+    """A [$__range] count is already the total for the dashboard's time range. As a
+    range query it is repeated at every step, and a "sum" tile adds those up."""
+    wrong = [p.get("title") or f"panel {p['id']}" for p, t in targets(load(path))
+             if "$__range]" in t.get("expr", "") and t.get("datasource", p.get("datasource", {})).get("type") == "loki"
+             and t.get("queryType") != "instant" and not t.get("instant")]
+    assert not wrong, f"{path.name}: needs queryType instant: {wrong}"
+
+
+@pytest.mark.parametrize("path", sorted((DASH / "loki").glob("*.json")), ids=lambda p: p.name)
+def test_loki_instant_pies_have_slices(path):
+    """An instant Loki answer is one table, which a pie chart draws as a single
+    slice called "Value #A" unless it shows all values."""
+    wrong = [p["title"] for p, t in targets(load(path))
+             if p["type"] == "piechart" and t.get("queryType") == "instant"
+             and not p["options"]["reduceOptions"]["values"]]
+    assert not wrong, f"{path.name}: one slice only: {wrong}"
+
+
 def test_dashboard_uids_unique():
     uids = [load(p)["uid"] for p in dashboards()]
     assert len(uids) == len(set(uids)), uids

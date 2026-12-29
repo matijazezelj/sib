@@ -39,6 +39,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "(sum(count_over_time({source=\"syscall\", priority=\"Critical\"} [$__range])) * 25 or vector(0))\n+ (sum(count_over_time({source=\"syscall\", priority=\"Error\"} [$__range])) * 10 or vector(0))\n+ (sum(count_over_time({source=\"syscall\", priority=\"Warning\"} [$__range])) * 3 or vector(0))\n+ (sum(count_over_time({source=\"syscall\", priority=\"Notice\"} [$__range])) * 1 or vector(0))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -71,6 +72,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({source=\"syscall\", priority=\"Critical\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -102,6 +104,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({source=\"syscall\", priority=\"Error\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -133,6 +136,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({source=\"syscall\", priority=\"Warning\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -164,6 +168,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "sum(count_over_time({source=\"syscall\", priority=\"Notice\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -342,7 +347,7 @@
       "options": {
         "legend": {"calcs": ["sum"], "displayMode": "table", "placement": "right", "sortBy": "Total", "sortDesc": true},
         "pieType": "donut",
-        "reduceOptions": {"calcs": ["sum"], "fields": "", "values": false},
+        "reduceOptions": {"calcs": ["sum"], "fields": "", "values": true},
         "tooltip": {"mode": "single"}
       },
       "fieldConfig": {
@@ -352,6 +357,7 @@
         {
           "datasource": {"type": "loki", "uid": "loki"},
           "expr": "topk(8, sum by (rule) (count_over_time({source=\"syscall\"} [$__range])))",
+          "queryType": "instant",
           "legendFormat": "{{rule}}",
           "refId": "A"
         }

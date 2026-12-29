@@ -40,6 +40,7 @@
             "uid": "loki"
           },
           "expr": "sum(count_over_time({source=\"syscall\", hostname=~\"$hostname\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -87,6 +88,7 @@
             "uid": "loki"
           },
           "expr": "sum(count_over_time({source=\"syscall\", hostname=~\"$hostname\", priority=~\"Critical|Error\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -134,6 +136,7 @@
             "uid": "loki"
           },
           "expr": "sum(count_over_time({source=\"syscall\", hostname=~\"$hostname\", priority=\"Warning\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -181,6 +184,7 @@
             "uid": "loki"
           },
           "expr": "sum(count_over_time({source=\"syscall\", hostname=~\"$hostname\", priority=\"Notice\"} [$__range]))",
+          "queryType": "instant",
           "refId": "A"
         }
       ],
@@ -250,7 +254,7 @@
             "sum"
           ],
           "fields": "",
-          "values": false
+          "values": true
         },
         "tooltip": {
           "mode": "single",
@@ -264,6 +268,7 @@
             "uid": "loki"
           },
           "expr": "sum by (rule) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} [$__range]))",
+          "queryType": "instant",
           "legendFormat": "{{rule}}",
           "refId": "A"
         }
@@ -297,7 +302,7 @@
             "sum"
           ],
           "fields": "",
-          "values": false
+          "values": true
         },
         "tooltip": {
           "mode": "single",
@@ -311,6 +316,7 @@
             "uid": "loki"
           },
           "expr": "sum by (priority) (count_over_time({source=\"syscall\", hostname=~\"$hostname\"} [$__range]))",
+          "queryType": "instant",
           "legendFormat": "{{priority}}",
           "refId": "A"
         }
