@@ -231,9 +231,10 @@
 # One whole command: ask a local port for a page and look for "200 OK". Images
 # without curl (Grafana Alloy) use it as their health check. Every part is
 # matched, start to end, so it can't carry another command or another address.
+# \\x22 is a double quote.
 - macro: sib_loopback_health_check
   condition: >
-    (proc.cmdline regex "^(sh -c bash -c '|bash -c )exec 3<>/dev/tcp/127[.]0[.]0[.]1/[0-9]+ && echo -e .GET /[a-zA-Z0-9/_.-]* HTTP/1[.][01][rn\\\\]+Host: localhost[rn\\\\]+. >&3 && grep -q .200 OK. <&3'?$")
+    (proc.cmdline regex "^(sh -c bash -c '|bash -c )exec 3<>/dev/tcp/127[.]0[.]0[.]1/[0-9]+ && echo -e \\x22GET /[a-zA-Z0-9/_.-]* HTTP/1[.][01][rn\\\\]+Host: localhost[rn\\\\]+\\x22 >&3 && grep -q \\x22200 OK\\x22 <&3'?$")
 
 - rule: Reverse Shell Spawned
   desc: Detects reverse shell patterns commonly used in initial access

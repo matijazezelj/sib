@@ -77,6 +77,9 @@ CHECK = r'''exec 3<>/dev/tcp/127.0.0.1/12345 && echo -e "GET /-/ready HTTP/1.0\r
     (f"bash -c {CHECK.replace('/-/ready', '/$(id)')}", False),            # a command inside it
     (f"bash -c {CHECK.replace('localhost', 'localhost$(id)')}", False),
     (f"bash -c {CHECK.replace('grep -q', 'cat #')}", False),              # reads the answer some other way
+    (f"bash -c {CHECK.replace(chr(34), ';')}", False),                    # another character where a quote belongs
+    (f"bash -c {CHECK.replace('-e ' + chr(34), '-e |')}", False),
+    (f"bash -c {CHECK.replace('OK' + chr(34), 'OK;')}", False),
     ("bash -c : /dev/tcp/192.0.2.1/9", False),
 ])
 def test_only_the_whole_health_check_is_exempt(command, benign):
