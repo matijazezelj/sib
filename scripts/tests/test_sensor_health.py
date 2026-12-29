@@ -16,6 +16,7 @@ import yaml
 REPO = Path(__file__).resolve().parents[2]
 DASH = REPO / "grafana/provisioning/dashboards"
 RULES = REPO / "grafana/provisioning/alerting/templates"
+BEHIND = "sib-falco-falling-behind"
 UNAVAILABLE, DEGRADED, HEALTHY, UNKNOWN = range(4)
 
 
@@ -24,10 +25,10 @@ def dashboard(folder):
     return json.loads(path.read_text())
 
 
-def loss_rule(stack):
+def rule(stack, uid="sib-falco-event-loss"):
     groups = yaml.safe_load((RULES / f"alert-rules-{stack}.yml").read_text())["groups"]
-    rule, = [r for g in groups for r in g["rules"] if r["uid"] == "sib-falco-event-loss"]
-    return rule
+    found, = [r for g in groups for r in g["rules"] if r["uid"] == uid]
+    return found
 
 
 def column(title):
@@ -43,12 +44,13 @@ def state_query():
 
 def test_same_on_both_stacks():
     assert dashboard("loki")["panels"] == dashboard("victorialogs")["panels"]
-    assert loss_rule("grafana") == loss_rule("vm")
+    for uid in ("sib-falco-event-loss", BEHIND):
+        assert rule("grafana", uid) == rule("vm", uid)
 
 
 def test_alert_and_dashboard_share_the_limit():
-    limit = loss_rule("vm")["data"][1]["model"]["conditions"][0]["evaluator"]["params"][0]
-    assert set(re.findall(r"(?:>|<=) (0\.\d+)", state_query())) == {str(limit)}
+    limits = {str(rule("vm", uid)["data"][1]["model"]["conditions"][0]["evaluator"]["params"][0]) for uid in ("sib-falco-event-loss", BEHIND)}
+    assert set(re.findall(r"(?:>|<=) (0\.\d+)", state_query())) == limits
 
 
 # One sample a minute. "_" is a missing sample.
@@ -62,6 +64,10 @@ SERIES = {
     "losing-then-down": ("1+0x20 0+0x39", "0+60000x20 _x39", "0+3000x20 _x39"),
     "no-counters": ("1+0x60", None, None),
     "restarts": ("1+0x60", "0+60000x25 0+60000x34", "0+0x60"),
+    # A real case: Falco's own clock reads fill the total, so 4,000 lost events a second are only 0.9%.
+    "flooded": ("1+0x60", "0+21600000x60", "0+194400x60", "0.98+0x60"),
+    "busy": ("1+0x60", "0+21600000x60", "0+0x60", "0.98+0x60"),               # a full core, nothing lost
+    "calm-loss": ("1+0x60", "0+60000x60", "0+300x60", "0.2+0x60"),
 }
 
 
@@ -69,7 +75,8 @@ SERIES = {
 def test_states(tmp_path):
     series = []
     for host, columns in SERIES.items():
-        for name, vals in zip(("up", "falcosecurity_scap_n_evts_total", "falcosecurity_scap_n_drops_total"), columns):
+        for name, vals in zip(("up", "falcosecurity_scap_n_evts_total", "falcosecurity_scap_n_drops_total",
+                               "falcosecurity_falco_cpu_usage_ratio"), columns):
             if vals:
                 series.append({"series": f'{name}{{job="falco", host="{host}"}}', "values": vals})
 
@@ -78,14 +85,16 @@ def test_states(tmp_path):
                 "exp_samples": [{"labels": f'{{host="{h}"}}', "value": v} for h, v in states.items()]}
 
     before = {"healthy": HEALTHY, "small-loss": HEALTHY, "losing": DEGRADED, "recovers": DEGRADED, "down": HEALTHY,
-              "collector-gone": HEALTHY, "losing-then-down": DEGRADED, "no-counters": UNKNOWN, "restarts": HEALTHY}
+              "collector-gone": HEALTHY, "losing-then-down": DEGRADED, "no-counters": UNKNOWN, "restarts": HEALTHY,
+              "flooded": DEGRADED, "busy": HEALTHY, "calm-loss": HEALTHY}
     after = before | {"recovers": HEALTHY, "down": UNAVAILABLE, "collector-gone": UNAVAILABLE,
                       "losing-then-down": UNAVAILABLE}
     stopped = ("down", "collector-gone", "losing-then-down")
     first = {h: UNKNOWN for h in SERIES}        # a single sample says nothing about loss yet
-    alert = loss_rule("vm")
+    alert, behind = rule("vm"), rule("vm", BEHIND)
     (tmp_path / "rules.yml").write_text(yaml.safe_dump({"groups": [{"name": "g", "rules": [
-        {"alert": "loss", "for": alert["for"], "expr": f"({alert['data'][0]['model']['expr']}) > 0.01"}]}]}))
+        {"alert": "loss", "for": alert["for"], "expr": f"({alert['data'][0]['model']['expr']}) > 0.01"},
+        {"alert": "behind", "for": behind["for"], "expr": f"({behind['data'][0]['model']['expr']}) > 0.9"}]}]}))
     fired = [{"exp_labels": {"alertname": "loss", "host": "losing"}}]
     (tmp_path / "test.yml").write_text(yaml.safe_dump({"rule_files": ["rules.yml"], "evaluation_interval": "1m", "tests": [
         {"interval": "1m", "input_series": series,
@@ -97,9 +106,11 @@ def test_states(tmp_path):
                  {"labels": f'{{host="{h}"}}', "value": 0} for h in ("collector-gone", "down", "losing-then-down")]},
              {"eval_time": "35m", "expr": column("Last answer"), "exp_samples": [
                  {"labels": f'{{host="{h}"}}', "value": 900 if h in stopped else 0} for h in SERIES]},
-             {"eval_time": "35m", "expr": f'count({column("Loss")})', "exp_samples": [{"labels": "{}", "value": 5}]}],
+             {"eval_time": "35m", "expr": f'count({column("Loss")})', "exp_samples": [{"labels": "{}", "value": 8}]}],
          "alert_rule_test": [{"eval_time": "5m", "alertname": "loss", "exp_alerts": []},
-                             {"eval_time": "55m", "alertname": "loss", "exp_alerts": fired}]},
+                             {"eval_time": "55m", "alertname": "loss", "exp_alerts": fired},
+                             {"eval_time": "5m", "alertname": "behind", "exp_alerts": []},
+                             {"eval_time": "55m", "alertname": "behind", "exp_alerts": [{"exp_labels": {"alertname": "behind", "host": "flooded"}}]}]},
         {"interval": "1m", "input_series": [],
          "promql_expr_test": [{"eval_time": "10m", "expr": state_query(), "exp_samples": []}]}]}))
     tmp_path.chmod(0o755)

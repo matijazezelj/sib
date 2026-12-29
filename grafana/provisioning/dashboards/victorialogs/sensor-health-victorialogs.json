@@ -61,7 +61,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 2) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 2) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
           "refId": "A",
           "legendFormat": "{{host}}",
           "instant": true,
@@ -117,14 +117,14 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 1) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 1) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
           "refId": "A",
           "legendFormat": "{{host}}",
           "instant": true,
           "range": false
         }
       ],
-      "description": "Falco answers but lost more than 1% of its events in the last 10 minutes. Detections may be missed.",
+      "description": "Falco answers, but in the last 10 minutes it lost more than 1% of its events, or it lost events while using a full core. Detections may be missed.",
       "fieldConfig": {
         "defaults": {
           "noValue": "No data",
@@ -177,7 +177,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 0) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 0) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
           "refId": "A",
           "legendFormat": "{{host}}",
           "instant": true,
@@ -237,7 +237,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 3) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 3) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
           "refId": "A",
           "legendFormat": "{{host}}",
           "instant": true,
@@ -297,7 +297,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0)\nand on (host) max by (host) (last_over_time(up{job=\"falco\", host=~\"$host\"}[24h]))",
+          "expr": "((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0)\nand on (host) max by (host) (last_over_time(up{job=\"falco\", host=~\"$host\"}[24h]))",
           "refId": "A",
           "legendFormat": "",
           "instant": true,

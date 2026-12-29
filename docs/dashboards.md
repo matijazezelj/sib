@@ -155,7 +155,7 @@ Is Falco running on every host, and does it see everything?
 | State | Meaning |
 |-------|---------|
 | Healthy | Falco answers and lost at most 1% of its events in the last 10 minutes |
-| Degraded | Falco answers but lost more than that, so detections may be missed |
+| Degraded | Falco answers but lost more than that, or lost any events while using more than 90% of a core. Detections may be missed |
 | Unavailable | Seen in the last 24 hours, but Falco doesn't answer, or nothing came for 2 minutes |
 | Unknown | Falco answers but reports no event counts, or has only just started |
 

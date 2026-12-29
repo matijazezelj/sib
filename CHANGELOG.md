@@ -11,6 +11,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 - *Sensor Health* dashboard on both stacks: which Falco sensors are healthy, degraded, unavailable or unknown, how many events each one loses, and its CPU and memory use.
 - *Falco losing events* alert: fires when a host loses more than 1% of its events for 10 minutes. The existing drop alert only says that something was lost, not how much.
+- *Falco falling behind* alert, and *Degraded* on Sensor Health: Falco uses a full core and loses events. The share alone can hide this. In a test, Falco's own clock reads made up most of the total, and a sensor that lost 4,000 events per second and missed three alerts stood at 0.9%.
 - Troubleshooting for Falco using a full core on some virtual machines.
 
 ### Fixed
