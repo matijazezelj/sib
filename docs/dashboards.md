@@ -148,6 +148,21 @@ Syslog from UniFi devices, received on the VictoriaLogs syslog listener.
 
 It stays empty until a device sends syslog to the server: set `SYSLOG_BIND_ADDR` to the server's LAN address and point the device at `SYSLOG_PORT` (default 5514/udp). See [Configuration](configuration.md#storage).
 
+## Sensor Health
+
+Is Falco running on every host, and does it see everything?
+
+| State | Meaning |
+|-------|---------|
+| Healthy | Falco answers and lost at most 1% of its events in the last 10 minutes |
+| Degraded | Falco answers but lost more than that, so detections may be missed |
+| Unavailable | Seen in the last 24 hours, but Falco doesn't answer, or nothing came for 2 minutes |
+| Unknown | Falco answers but reports no event counts, or has only just started |
+
+A quiet host stays Healthy: the state comes from Falco's own metrics, never from the number of alerts. A host that has been gone for more than 24 hours leaves the dashboard. The [Falco liveness](grafana-alerts.md#falco-liveness) alert still covers it, because it knows which hosts to expect.
+
+SIB doesn't measure how long an event takes from the host to the log store, or whether a fleet host's collector failed to deliver logs. Neither is on this dashboard.
+
 ## Grafana alerts
 
 Grafana also ships alert rules (Falco liveness, pipeline health, detection spikes, resource use) in the **SIB** folder. See [Grafana Alerts](grafana-alerts.md).

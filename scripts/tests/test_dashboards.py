@@ -53,7 +53,7 @@ def test_dashboard_uses_only_its_stack(path):
         allowed.discard("loki")
     found = set(datasources(d))
     assert found <= allowed, f"{path.name}: {found - allowed}"
-    assert STACKS[path.parent.name] in found or path.name.startswith("fleet-overview"), f"{path.name} has no logs panels"
+    assert STACKS[path.parent.name] in found or path.name.startswith(("fleet-overview", "sensor-health")), f"{path.name} has no logs panels"
 
 
 @pytest.mark.parametrize("path", sorted((DASH / "loki").glob("*.json")), ids=lambda p: p.name)

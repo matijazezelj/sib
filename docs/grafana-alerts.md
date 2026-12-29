@@ -19,6 +19,7 @@ filling up.
 |-------|------|------------|----------|
 | Fleet | Falco not reporting | An expected host's Falco hasn't been scraped successfully for 5 minutes (see [Falco liveness](#falco-liveness)) | critical |
 | Pipeline health | Falco dropping syscall events | A host reports `Falco internal: syscall event drop` in 15 minutes | warning |
+| | Falco losing events | A host's Falco lost more than 1% of its system calls over 10 minutes, for 10 minutes | critical |
 | | Falcosidekick output errors | An output (Slack, Loki, ...) failed a delivery in 15 minutes | warning |
 | | Falcosidekick down | Sidekick can't be scraped for 5 minutes | critical |
 | Detection | Burst of Critical/Error events | More than 10 Critical/Error events on one host in 10 minutes | critical |
@@ -68,6 +69,17 @@ or the host is offline.
 
 Existing fleet hosts need one `make deploy-fleet` after upgrading, to enable
 Falco's metrics endpoint and the collector's `falco` scrape job.
+
+## Lost events
+
+Falco drops system calls when it can't keep up, and an attack among them goes
+unseen. Falco also logs a message about it, at most every 30 seconds or so
+whatever the amount, so **Falco dropping syscall events** tells you that it
+happened. **Falco losing events** measures how much, from Falco's own counters.
+The *Sensor Health* dashboard shows both sides for every host.
+
+The limit is 1%. To change it, edit `sib-falco-event-loss` in both rule
+templates (see [Tuning](#tuning)) and the `0.01` in the dashboard's queries.
 
 ## Notifications
 
