@@ -7,6 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-30
+
 ### Security
 
 - Fleet deployment turned off SSH host key checking, and gave its container your whole `~/.ssh` and SSH agent. Anyone between SIB and a host could have posed as that host and received the deployment with its certificates. It now uses a key of its own in `ansible/ssh` and connects only to hosts whose key you confirmed. The agent is available only with `FLEET_SSH_AGENT=1`. **This needs a [one-time setup](docs/upgrade.md#unreleased).**
