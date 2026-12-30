@@ -17,6 +17,15 @@ services:
     volumes:
       - ./config/config.alloy:/etc/alloy/config.alloy:ro,z
       - /var/log:/var/log:ro
+      # The journal is stored under the machine ID, in /var/log or /run/log
+      # (a host without a machine ID gets an error here, not an empty folder of that name)
+      - type: bind
+        source: /etc/machine-id
+        target: /etc/machine-id
+        read_only: true
+        bind:
+          create_host_path: false
+      - /run/log/journal:/run/log/journal:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - alloy-data:/var/lib/alloy/data
       # For system metrics

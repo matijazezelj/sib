@@ -8,7 +8,8 @@ all:
     
     # Default SSH settings
     ansible_user: root
-    ansible_ssh_private_key_file: ~/.ssh/id_rsa
+    # The fleet's own key, from make fleet-ssh-setup (ansible/ssh/id_ed25519)
+    ansible_ssh_private_key_file: ~/.ssh/id_ed25519
     
   children:
     # Fleet hosts to monitor

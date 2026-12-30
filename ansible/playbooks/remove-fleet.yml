@@ -56,6 +56,14 @@
       ignore_errors: true
       tags: alloy
 
+    - name: Remove Alloy's saved log positions
+      community.docker.docker_volume:
+        name: sib-alloy-data
+        state: absent
+      when: docker_available | bool
+      ignore_errors: true
+      tags: alloy
+
     - name: Stop and remove VM collectors containers
       community.docker.docker_container:
         name: "{{ item }}"

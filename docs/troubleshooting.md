@@ -89,7 +89,7 @@ host label.
 **Solution**: update SIB. Since 0.10.3 the compose files mount SIB's own
 config with `:z`, so the runtime relabels it for container access, and the
 services that read host paths (node-exporter, Vector, the Ansible runner, the
-fleet collectors) run with `label=disable`, so `/`, `/var/log` and `~/.ssh` are
+fleet collectors) run with `label=disable`, so `/`, `/var/log` and `ansible/ssh` are
 never relabeled. Recreate the containers after updating (`make restart`
 keeps the old mount options):
 ```bash
@@ -125,6 +125,23 @@ uname -r  # Need 5.8+
 2. Run `make install-detection` after editing the template
 
 If Falco drops events, raise `buf_size_preset` in `scripts/generate-falco-config.sh` (it writes the engine block of `falco.yaml`), then run `make install-detection`.
+
+#### Falco Uses a Full Core on a Quiet Virtual Machine
+
+Look at *Events per second* on the Sensor Health dashboard. Hundreds of thousands per second on a machine with little to do can mean that Falco is recording itself. Reading the time normally needs no system call. On some virtual machines, mostly a VM inside a VM, it does. Falco reads the time for each event, each read becomes another event, and it falls behind.
+
+Count who makes the calls, for five seconds:
+
+```bash
+T=/sys/kernel/tracing/events/raw_syscalls/sys_enter
+echo 'hist:keys=common_pid.execname,id.syscall:sort=hitcount.descending' | sudo tee $T/trigger
+sleep 5; sudo cat $T/hist | head -8
+echo '!hist:keys=common_pid.execname,id.syscall:sort=hitcount.descending' | sudo tee $T/trigger
+```
+
+If `falco` with `sys_clock_gettime` is far ahead, that's the cause. The best fix is outside the guest: run it directly on the physical host, or on a hypervisor that offers a stable clock.
+
+In one test lab, booting the guests with `tsc=reliable clocksource=tsc` stopped the loss (from 100% of a core to about 15%). These options tell the kernel to trust the processor's clock without checking it. If that clock is not steady, time can jump, which affects logs, certificates and databases. Test it on a machine you can lose. SIB never changes boot options.
 
 ### No Falco Events
 
@@ -274,15 +291,13 @@ make install-grafana
 
 ```bash
 # Test SSH manually
-ssh -v -i ~/.ssh/id_rsa user@remote-host
-
-# Check key permissions
-chmod 600 ~/.ssh/id_rsa
-chmod 700 ~/.ssh
+ssh -v -i ansible/ssh/id_ed25519 -o UserKnownHostsFile=ansible/ssh/known_hosts user@remote-host
 
 # Verify remote host accepts the key
-ssh-copy-id -i ~/.ssh/id_rsa user@remote-host
+ssh-copy-id -i ansible/ssh/id_ed25519.pub user@remote-host
 ```
+
+`Host key verification failed` means that the host is new or its key changed. Run `make fleet-trust`. It never replaces a key that you trusted before.
 
 ### Collectors Not Sending Data
 

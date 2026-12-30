@@ -290,28 +290,28 @@
       "targets": [
         {
           "datasource": {"type": "loki", "uid": "loki"},
-          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Critical\"} [$__range]))",
+          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Critical\"} [$__range]))\nor sum by (hostname) (count_over_time({source=\"syscall\"} [$__range])) * 0",
           "legendFormat": "Critical",
           "refId": "Critical",
           "instant": true
         },
         {
           "datasource": {"type": "loki", "uid": "loki"},
-          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Error\"} [$__range]))",
+          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Error\"} [$__range]))\nor sum by (hostname) (count_over_time({source=\"syscall\"} [$__range])) * 0",
           "legendFormat": "Error",
           "refId": "Error",
           "instant": true
         },
         {
           "datasource": {"type": "loki", "uid": "loki"},
-          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Warning\"} [$__range]))",
+          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Warning\"} [$__range]))\nor sum by (hostname) (count_over_time({source=\"syscall\"} [$__range])) * 0",
           "legendFormat": "Warning",
           "refId": "Warning",
           "instant": true
         },
         {
           "datasource": {"type": "loki", "uid": "loki"},
-          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Notice\"} [$__range]))",
+          "expr": "sum by (hostname) (count_over_time({source=\"syscall\", priority=\"Notice\"} [$__range]))\nor sum by (hostname) (count_over_time({source=\"syscall\"} [$__range])) * 0",
           "legendFormat": "Notice",
           "refId": "Notice",
           "instant": true

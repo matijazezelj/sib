@@ -52,6 +52,100 @@ groups:
       severity: warning
       source: sib
     isPaused: false
+  - uid: sib-falco-event-loss
+    title: Falco losing events
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: |-
+          sum by (host) (increase(falcosecurity_scap_n_drops_total{job="falco"}[10m]))
+          / sum by (host) (increase(falcosecurity_scap_n_evts_total{job="falco"}[10m]))
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            # Share of events lost. Keep in step with the Sensor Health dashboard.
+            - 0.01
+    noDataState: OK
+    execErrState: Error
+    for: 10m
+    annotations:
+      summary: Falco on {{ $labels.host }} is losing events
+      description: '{{ humanizePercentage $values.A.Value }} of system calls were lost over 10 minutes. Detections are being
+        missed on this host. See "Falco High CPU Usage" in docs/troubleshooting.md.'
+    labels:
+      severity: critical
+      source: sib
+    isPaused: false
+  - uid: sib-falco-falling-behind
+    title: Falco falling behind
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: |-
+          max by (host) (falcosecurity_falco_cpu_usage_ratio{job="falco"})
+          and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job="falco"}[10m])) > 0
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 1000
+        maxDataPoints: 43200
+    - refId: C
+      datasourceUid: __expr__
+      model:
+        refId: C
+        datasource:
+          type: __expr__
+          uid: __expr__
+        type: threshold
+        expression: A
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            # Share of one core. Keep in step with the Sensor Health dashboard.
+            - 0.9
+    noDataState: OK
+    execErrState: Error
+    for: 10m
+    annotations:
+      summary: Falco on {{ $labels.host }} uses a full core and is losing events
+      description: 'Falco reads events on one core, uses {{ humanizePercentage $values.A.Value }} of it, and loses events. Detections
+        are being missed on this host, even if the share of lost events is small. See "Falco High CPU Usage" in docs/troubleshooting.md.'
+    labels:
+      severity: critical
+      source: sib
+    isPaused: false
   - uid: sib-sidekick-output-errors
     title: Falcosidekick output errors
     condition: C

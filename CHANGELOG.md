@@ -7,8 +7,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Security
+
+- Fleet deployment turned off SSH host key checking, and gave its container your whole `~/.ssh` and SSH agent. Anyone between SIB and a host could have posed as that host and received the deployment with its certificates. It now uses a key of its own in `ansible/ssh` and connects only to hosts whose key you confirmed. The agent is available only with `FLEET_SSH_AGENT=1`. **This needs a [one-time setup](docs/upgrade.md#unreleased).**
+
+### Added
+
+- *Sensor Health* dashboard on both stacks: which Falco sensors are healthy, degraded, unavailable or unknown, how many events each one loses, and its CPU and memory use.
+- *Falco losing events* alert: fires when a host loses more than 1% of its events for 10 minutes. The existing drop alert only says that something was lost, not how much.
+- *Falco falling behind* alert, and *Degraded* on Sensor Health: Falco uses a full core and loses events. The share alone can hide this. In a test, Falco's own clock reads made up most of the total, and a sensor that lost 4,000 events per second and missed three alerts stood at 0.9%.
+- Troubleshooting for Falco using a full core on some virtual machines.
+
 ### Fixed
 
+- Alloy in a container never sent the systemd journal: it lacked the host's `/etc/machine-id` and found no journal, without an error. This affects fleet hosts deployed with Docker and `collectors/compose-grafana.yaml`. After the update such hosts also send system logs, so expect more log volume.
+- Alloy on a Docker fleet host kept its log positions inside the container. They are now on the volume `sib-alloy-data`, so a redeployment no longer repeats or skips lines.
+- *Events by MITRE Tactic Over Time* on the Grafana stack searched the alert's text for the tactic, which is only in its tags, so it missed most events. *MITRE-Tagged Events* listed all events, and *Last Event* was empty unless something happened in the last minute.
+- Three false critical alerts, each excepted by its exact command: a container health check that asks a local port for `200 OK` through `/dev/tcp` (*Reverse Shell Spawned*), dpkg removing its own `tmp.ci` folder (*File Deletion in Bulk*), and the kernel looking up a binary format with `modprobe` (*Kernel Module Loading*). Anything added to these commands still alerts.
+- Host Risk Assessment on the Grafana stack showed `NaN` instead of a score for a host without events of every severity. Such a host now counts as 0 for the missing ones.
 - Event totals on the Grafana stack (Loki) were many times too high on Security Overview, Fleet Overview and Host Risk Scores, and the risk score with them. The tiles and pie charts added up a running total at every step of the time range. They now ask Loki for the total once, like the VictoriaLogs dashboards already did. *Top Detection Rules* now shows eight rules, as intended. Expect lower numbers and risk scores after the update.
 - Falco rule priority (#112). Ordinary shadow reads now reach the critical rule on both server and fleet. Specific process alerts take precedence over the generic root container startup notice. First-match reporting and host sudo tuning remain in place.
 

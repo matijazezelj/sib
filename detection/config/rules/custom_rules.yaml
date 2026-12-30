@@ -228,6 +228,14 @@
 # Initial Access Detection (T1190, T1133)
 # ---------------------------------------------
 
+# One whole command: ask a local port for a page and look for "200 OK". Images
+# without curl (Grafana Alloy) use it as their health check. Every part is
+# matched, start to end, so it can't carry another command or another address.
+# \\x22 is a double quote.
+- macro: sib_loopback_health_check
+  condition: >
+    (proc.cmdline regex "^(sh -c bash -c '|bash -c )exec 3<>/dev/tcp/127[.]0[.]0[.]1/[0-9]+ && echo -e \\x22GET /[a-zA-Z0-9/_.-]* HTTP/1[.][01][rn\\\\]+Host: localhost[rn\\\\]+\\x22 >&3 && grep -q \\x22200 OK\\x22 <&3'?$")
+
 - rule: Reverse Shell Spawned
   desc: Detects reverse shell patterns commonly used in initial access
   condition: >
@@ -238,7 +246,8 @@
       proc.cmdline contains "bash -i" or
       proc.cmdline contains "python -c" and proc.cmdline contains "socket") or
      (proc.name in (nc, ncat, netcat) and 
-      (proc.cmdline contains "-e" or proc.cmdline contains "-c")))
+      (proc.cmdline contains "-e" or proc.cmdline contains "-c"))) and
+    not sib_loopback_health_check
   output: >
     Reverse shell detected 
     (user=%user.name command=%proc.cmdline parent=%proc.pname 
@@ -436,6 +445,7 @@
      proc.cmdline contains "/var" or
      proc.cmdline contains "/etc" or
      proc.cmdline contains "/*") and
+    not (proc.pname = dpkg and proc.cmdline = "rm -rf -- /var/lib/dpkg/tmp.ci") and
     not sib_ansible_task_cleanup
   output: >
     Mass file deletion detected 
@@ -544,7 +554,9 @@
           proc.cmdline endswith " -n" or
           proc.cmdline contains " --dry-run")) and
     not (proc.name = modprobe and
-         proc.cmdline startswith "modprobe -q -- veth")
+         proc.cmdline startswith "modprobe -q -- veth") and
+    not (proc.name = modprobe and container.id = host and
+         proc.cmdline regex "^modprobe -q -- binfmt-[0-9a-f]{4}$")
   output: >
     Kernel module operation detected
     (user=%user.name command=%proc.cmdline parent=%proc.pname

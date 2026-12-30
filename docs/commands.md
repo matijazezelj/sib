@@ -105,6 +105,8 @@ Ansible runs in a container, so it doesn't need to be installed locally. See [Fl
 | Command | What it does |
 |---------|--------------|
 | `make fleet-build` | Build the Ansible image. |
+| `make fleet-ssh-setup` | Create the fleet's own SSH key in `ansible/ssh`. |
+| `make fleet-trust` | Show the SSH host keys of the fleet and trust them after you confirm. |
 | `make fleet-ping` | Test SSH connectivity to all fleet hosts. |
 | `make deploy-fleet` | Deploy Falco and collectors to fleet hosts, then run `make refresh-alerts`. `LIMIT=web-01` targets one host. |
 | `make update-rules` | Push updated Falco rules to fleet hosts. |

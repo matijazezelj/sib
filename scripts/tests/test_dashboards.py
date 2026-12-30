@@ -53,7 +53,7 @@ def test_dashboard_uses_only_its_stack(path):
         allowed.discard("loki")
     found = set(datasources(d))
     assert found <= allowed, f"{path.name}: {found - allowed}"
-    assert STACKS[path.parent.name] in found or path.name.startswith("fleet-overview"), f"{path.name} has no logs panels"
+    assert STACKS[path.parent.name] in found or path.name.startswith(("fleet-overview", "sensor-health")), f"{path.name} has no logs panels"
 
 
 @pytest.mark.parametrize("path", sorted((DASH / "loki").glob("*.json")), ids=lambda p: p.name)
@@ -135,3 +135,11 @@ def test_coding_agents_query_types():
             assert "[$__range]" in t["expr"] or "[15m]" in t["expr"], p["title"]
         if p["type"] == "timeseries":
             assert "[$__interval]" in t["expr"], p["title"]
+
+
+def test_mitre_panels_read_the_tags():
+    """Loki lines hold the alert's text. The tactics are only in the tags label."""
+    d = load(DASH / "loki/mitre-attack.json")
+    exprs = [t["expr"] for _, t in targets(d)]
+    assert not [e for e in exprs if "|~" in e or "|=" in e]
+    assert len({m for e in exprs for m in re.findall(r"mitre_\w+", e)}) >= 12

@@ -1,0 +1,1007 @@
+{
+  "uid": "sib-sensor-health",
+  "title": "Sensor Health",
+  "description": "Is Falco running on every host, and does it see everything?",
+  "tags": [
+    "sib",
+    "health"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "refresh": "30s",
+  "editable": true,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(up{job=\"falco\"}, host)",
+          "refId": "A"
+        },
+        "definition": "label_values(up{job=\"falco\"}, host)",
+        "includeAll": true,
+        "allValue": ".*",
+        "multi": true,
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Healthy",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 2) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Falco answers and loses at most 1% of its events.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Degraded",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 1) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Falco answers, but in the last 10 minutes it lost more than 1% of its events, or it lost events while using a full core. Detections may be missed.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 3,
+      "title": "Unavailable",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 0) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Seen in the last 24 hours, but Falco or its collector hasn't answered for 2 minutes.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Unknown",
+      "type": "stat",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "count(((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0) == 3) or count(last_over_time(up{job=\"falco\"}[24h])) * 0",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "description": "Falco answers but doesn't report event counts, or has only just started.",
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "No data",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              },
+              {
+                "color": "purple",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      }
+    },
+    {
+      "id": 5,
+      "title": "Sensors",
+      "type": "table",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) > 0.01 or max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\"}) > 0.9 and on (host) sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) > 0) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 1\nor (((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))) <= 0.01) and on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)) * 0 + 2\nor (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1) * 0 + 3\nor max by (host) (last_over_time(up{job=\"falco\"}[24h])) * 0)\nand on (host) max by (host) (last_over_time(up{job=\"falco\", host=~\"$host\"}[24h]))",
+          "refId": "A",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "((sum by (host) (increase(falcosecurity_scap_n_drops_total{job=\"falco\"}[10m])) / sum by (host) (increase(falcosecurity_scap_n_evts_total{job=\"falco\"}[10m]))))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)\nand on (host) max by (host) (last_over_time(up{job=\"falco\", host=~\"$host\"}[24h]))",
+          "refId": "B",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (host) (rate(falcosecurity_scap_n_drops_total{job=\"falco\", host=~\"$host\"}[5m])))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)",
+          "refId": "C",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(sum by (host) (rate(falcosecurity_scap_n_evts_total{job=\"falco\", host=~\"$host\"}[5m])))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)",
+          "refId": "D",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\", host=~\"$host\"}))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)",
+          "refId": "E",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (falcosecurity_falco_memory_rss_bytes{job=\"falco\", host=~\"$host\"}))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)",
+          "refId": "F",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(max by (host) (falcosecurity_falco_duration_seconds_total{job=\"falco\", host=~\"$host\"}))\nand on (host) (max by (host) (last_over_time(up{job=\"falco\"}[2m])) == 1)",
+          "refId": "G",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "(time() - max by (host) (max_over_time((timestamp(up{job=\"falco\"}) * up{job=\"falco\"})[24h:30s])))\nand on (host) max by (host) (last_over_time(up{job=\"falco\", host=~\"$host\"}[24h]))",
+          "refId": "H",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "description": "One row per host whose Falco was seen in the last 24 hours. An empty cell means there is no current value, not zero.",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "host": "Host",
+              "Value #A": "State",
+              "Value #B": "Loss",
+              "Value #C": "Dropped/s",
+              "Value #D": "Events/s",
+              "Value #E": "CPU",
+              "Value #F": "Memory",
+              "Value #G": "Running for",
+              "Value #H": "Last answer"
+            },
+            "indexByName": {
+              "host": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3,
+              "Value #D": 4,
+              "Value #E": 5,
+              "Value #F": 6,
+              "Value #G": 7,
+              "Value #H": 8
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "Host"
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "left"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "0": {
+                        "text": "Unavailable",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "1": {
+                        "text": "Degraded",
+                        "color": "orange",
+                        "index": 1
+                      },
+                      "2": {
+                        "text": "Healthy",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "3": {
+                        "text": "Unknown",
+                        "color": "purple",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Loss"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Dropped/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Events/s"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "CPU"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Memory"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "bytes"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Running for"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last answer"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 6,
+      "title": "Share of events lost",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (host) (rate(falcosecurity_scap_n_drops_total{job=\"falco\", host=~\"$host\"}[5m])) / sum by (host) (rate(falcosecurity_scap_n_evts_total{job=\"falco\", host=~\"$host\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "description": "Dropped system calls divided by all system calls Falco was given. The dashed line is the 1% alert limit.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            },
+            "axisSoftMax": 0.02
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 0.01
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "title": "Dropped events per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (host) (rate(falcosecurity_scap_n_drops_total{job=\"falco\", host=~\"$host\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMax": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "title": "Events per second",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (host) (rate(falcosecurity_scap_n_evts_total{job=\"falco\", host=~\"$host\"}[5m]))",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "description": "System calls Falco was given. Hundreds of thousands per second on a quiet machine are a sign of a problem, see Troubleshooting.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 9,
+      "title": "Falco CPU",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (falcosecurity_falco_cpu_usage_ratio{job=\"falco\", host=~\"$host\"})",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "description": "100% is one full core. Falco reads events on one core, so it starts losing them there.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "title": "Falco memory",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (host) (falcosecurity_falco_memory_rss_bytes{job=\"falco\", host=~\"$host\"})",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "title": "Alerts Falco raised",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (host) (increase(falcosecurity_falco_rules_matches_total{job=\"falco\", host=~\"$host\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{host}}",
+          "range": true
+        }
+      ],
+      "description": "A flat line at zero is normal on a quiet host.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "title": "Failed deliveries",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (destination) (increase(falcosidekick_outputs{status=\"error\"}[$__rate_interval]))\nor sum by (destination) (increase(falcosecurity_falcosidekick_outputs_total{status=\"error\"}[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{destination}}",
+          "range": true
+        }
+      ],
+      "description": "Events Falcosidekick could not hand over, by destination.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 13,
+      "title": "SIB services answering",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 36,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "min by (instance) (up{job!~\"falco|node|integrations/.*\", host=\"\"})",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "range": true
+        }
+      ],
+      "description": "1 is up, 0 is down.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}
